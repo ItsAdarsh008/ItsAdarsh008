@@ -106,13 +106,13 @@ def hero():
         d1 = (sx - hx, sy - hy)
         d2 = (ex - hx, ey - hy)
         # it sweeps in from the left, a beat apart, so they arrive like a swarm
-        begin = -dur + (hx / W) * 1.6 + rng.uniform(0, .5)
+        # once, on load: it starts scattered, sweeps in from the left a beat after its neighbour, and stays
+        begin = 0.3 + (hx / W) * 1.6 + rng.uniform(0, .5)
         rad = rng.uniform(2.6, 3.3)
         g.append(
-            f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="{rad:.2f}">'
-            f'<animateTransform attributeName="transform" type="translate" dur="{dur}s" begin="{begin:.2f}s" repeatCount="indefinite" '
-            f'values="{d1[0]:.0f} {d1[1]:.0f};0 0;0 0;{d2[0]:.0f} {d2[1]:.0f};{d1[0]:.0f} {d1[1]:.0f}" keyTimes="0;0.3;0.72;0.9;1" '
-            f'calcMode="spline" keySplines=".45 0 .2 1;0 0 1 1;.6 0 .8 .4;.4 0 .6 1"/></circle>'
+            f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="{rad:.2f}" transform="translate({d1[0]:.0f} {d1[1]:.0f})">'
+            f'<animateTransform attributeName="transform" type="translate" dur="2.6s" begin="{begin:.2f}s" fill="freeze" '
+            f'values="{d1[0]:.0f} {d1[1]:.0f};0 0" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .2 1"/></circle>'
         )
     # a few that never join: still wandering
     for k in range(70):
@@ -120,8 +120,8 @@ def hero():
         pts = [(rng.uniform(-50, 50), rng.uniform(-30, 30)) for _ in range(4)]
         vals = ";".join(f"{a:.0f} {b:.0f}" for a, b in pts + [pts[0]])
         g.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{rng.uniform(1.6, 2.4):.1f}" fill-opacity="{rng.uniform(.25, .5):.2f}">'
-                 f'<animateTransform attributeName="transform" type="translate" dur="{rng.uniform(14, 24):.0f}s" values="{vals}" '
-                 f'repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/></circle>')
+                 f'<animateTransform attributeName="transform" type="translate" dur="{rng.uniform(4, 6):.1f}s" values="{vals}" '
+                 f'fill="freeze" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/></circle>')
     n = len(cells)
     mono = "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
     body = (
@@ -132,7 +132,7 @@ def hero():
         + f'<text x="{W / 2}" y="{oy + ch * pitch_px + 58:.0f}" text-anchor="middle" font-size="17" fill="#3a3a3a">'
           'microbots &amp; mobile apps  ·  cs + bba @ uwaterloo  ·  engineering @ magic hour (yc w24)</text>'
         # the one saturated colour: still open, still shipping
-        + f'<g transform="translate({W - 34} 40)"><circle r="4.5" fill="#1f8a4c"><animate attributeName="opacity" values="1;.35;1" dur="2.4s" repeatCount="indefinite"/></circle>'
+        + f'<g transform="translate({W - 34} 40)"><circle r="4.5" fill="#1f8a4c"/>'
           f'<text x="-14" y="4" text-anchor="end" font-size="12.5" fill="#3a3a3a">open to spring 2027</text></g>'
     )
     write("hero.svg", svg_doc(W, H, body, title="adarsh thoduvakkal"))
@@ -171,7 +171,7 @@ BP_CSS = (
     ".bp-late{animation:bpLate .6s ease-out calc(var(--d,0s) + 1.1s) both}"
     "@keyframes bpPlot{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes bpLate{from{opacity:0}}"
     # the cue's dashes marching slowly, as if to say there's more
-    ".bp-march{animation:bpMarch 3s linear infinite}@keyframes bpMarch{to{stroke-dashoffset:-29}}"
+    ""
 )
 
 CARDS = [
@@ -195,7 +195,7 @@ def reelhouse_mark(x, y, h):
     cx, cy = wm["oc"]
     return (f'<g transform="translate({x} {y - h:.2f}) scale({k:.4f})" fill="{DECK_INK}"><path d="{wm["letters"]}"/>'
             f'<path d="{wm["o"]}"><animateTransform attributeName="transform" type="rotate" values="0 {cx} {cy};0 {cx} {cy};120 {cx} {cy};120 {cx} {cy}" '
-            f'keyTimes="0;0.55;0.8;1" calcMode="spline" keySplines="0 0 1 1;.6 0 .2 1;0 0 1 1" dur="4.5s" repeatCount="indefinite"/></path></g>')
+            f'keyTimes="0;0.55;0.8;1" calcMode="spline" keySplines="0 0 1 1;.6 0 .2 1;0 0 1 1" dur="4.5s" begin="1.2s" fill="freeze"/></path></g>')
 
 
 def wordmark(x, y, h):
@@ -216,7 +216,7 @@ def wordmark(x, y, h):
 def peek_frames(doc, begin):
     """The rest drawing and the peek's frames, swapped by SMIL on the site's timing."""
     steps = len(doc["peek"])
-    seq = [("rest", REST)] + [(i, GLIDE / steps) for i in range(steps - 1)] + [(steps - 1, HOLD)] + [(i, GLIDE / steps) for i in range(steps - 2, -1, -1)]
+    seq = [("rest", REST)] + [(i, GLIDE / steps) for i in range(steps - 1)] + [(steps - 1, HOLD)] + [(i, GLIDE / steps) for i in range(steps - 2, -1, -1)] + [("rest", 0.01)]
     total = sum(d for _, d in seq)
     bounds, t = [], 0
     for _, d in seq:
@@ -227,7 +227,7 @@ def peek_frames(doc, begin):
         vis = ["visible" if k == key else "hidden" for k, _ in seq]
         frame = doc["rest"] if key == "rest" else doc["peek"][key]
         anim = (f'<animate attributeName="visibility" values="{";".join(vis)}" keyTimes="{";".join(f"{b:.4f}" for b in bounds)}" '
-                f'dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" repeatCount="indefinite"/>')
+                f'dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" fill="freeze"/>')
         out.append(f'<g visibility="{"visible" if key == "rest" else "hidden"}">{anim}{frame}</g>')
     return "".join(out)
 
@@ -247,7 +247,7 @@ def deck():
         g = [f'<g class="deal" style="animation-delay:{delay:.2f}s;--d:{0.3 + delay:.2f}s">', card_frame(w, h, x0, y0, 12)]
         g.append(f'<text x="{x0 + pad}" y="{y0 + 25}" font-size="9.5" letter-spacing="1.35" fill="{DECK_INK}" fill-opacity="0.6">{esc(label.upper())}</text>')
         g.append(f'<svg x="{ax:.1f}" y="{ay:.1f}" width="{art}" height="{art}" viewBox="0 0 200 200" style="color:{DECK_INK}" overflow="hidden">'
-                 + doc["statics"] + peek_frames(doc, begin=2.2 + i * 1.1) + "</svg>")
+                 + doc["statics"] + peek_frames(doc, begin=-2.6 + i * 0.9) + "</svg>")
         base = y0 + h - 18
         if key == "reelhouse":
             g.append(reelhouse_mark(x0 + pad, base + 1, 15))
@@ -271,12 +271,8 @@ def microbots_glyph(x, y, size, color=DECK_INK, step=0.42):
     ring = [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
     n = len(ring)
     out = []
-    for k in range(n):
-        vals = ";".join("visible" if j == k else "hidden" for j in range(n)) + (";visible" if k == 0 else ";hidden")
-        kt = ";".join(f"{j / n:.4f}" for j in range(n)) + ";1"
-        cells = "".join(f'M{x + c * s + (s - q) / 2:.2f} {y + r * s + (s - q) / 2:.2f}h{q:.2f}v{q:.2f}h-{q:.2f}z' for i, (c, r) in enumerate(ring) if i != k)
-        out.append(f'<path d="{cells}" fill="{color}" visibility="{"visible" if k == 0 else "hidden"}">'
-                   f'<animate attributeName="visibility" values="{vals}" keyTimes="{kt}" dur="{n * step:.2f}s" calcMode="discrete" repeatCount="indefinite"/></path>')
+    cells = "".join(f'M{x + c * s + (s - q) / 2:.2f} {y + r * s + (s - q) / 2:.2f}h{q:.2f}v{q:.2f}h-{q:.2f}z' for i, (c, r) in enumerate(ring) if i != n - 1)
+    out.append(f'<path d="{cells}" fill="{color}"/>')
     return "".join(out)
 
 
@@ -307,7 +303,7 @@ def sequence(states, begin):
 
     def anim(pred, first):
         vals = ";".join("visible" if pred(s) else "hidden" for s in segs)
-        return (f'<animate attributeName="visibility" values="{vals}" keyTimes="{kt}" dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" repeatCount="indefinite"/>', first)
+        return (f'<animate attributeName="visibility" values="{vals}" keyTimes="{kt}" dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" fill="freeze"/>', first)
 
     out = []
     for si, st in enumerate(states):
@@ -404,7 +400,7 @@ def talk():
         tx = [sx, sx + seg / 2, sx + seg][k]
         body.append(f'<text x="{tx}" y="175" text-anchor="{anchor}" font-size="11.5" font-weight="{600 if k == 0 else 400}" fill="#121212" '
                     f'fill-opacity="{1 if k == 0 else 0.55}" letter-spacing="0.3" style="{mono}">{a} · {bb}</text>')
-    body.append(f'<circle cx="{x1 + seg * 0.78:.0f}" cy="148" r="5.5" fill="#121212"><animate attributeName="r" values="5.5;7;5.5" dur="2.4s" repeatCount="indefinite"/></circle>')
+    body.append(f'<circle cx="{x1 + seg * 0.78:.0f}" cy="148" r="5.5" fill="#121212"></circle>')
     # the right-hand column: a robot arm, drawn as the deck draws, then the call
     cx0, cx1 = 830, W - 40
     body.append(f'<line x1="{cx0 - 30}" y1="36" x2="{cx0 - 30}" y2="{H - 36}" stroke="#121212" stroke-opacity="0.12"/>')

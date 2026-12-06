@@ -96,7 +96,7 @@ def revisions_svg(d):
     out.append(f'<text x="{x1 - 16}" y="{y0 + 29}" text-anchor="end" font-size="13" fill="#3a3a3a">{total}</text>')
     # the one saturated colour, blinking the way the site's commit counter does
     out.append(f'<circle cx="{x1 - 16 - len(total) * 6.75 - 12:.0f}" cy="{y0 + 24.5}" r="4.5" fill="#1f8a4c">'
-               '<animate attributeName="opacity" values="1;.3;1" dur="2.4s" repeatCount="indefinite"/></circle>')
+               '</circle>')
     y = y0 + head
     out.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{ink}" stroke-opacity="0.6"/>')
     for i, lab in enumerate(["REV", "DATE", "REPO", "DESCRIPTION"]):
@@ -198,10 +198,10 @@ def writing_svg(posts):
         painting = (base64.b64encode(open(art, "rb").read()).decode(), aspect)
     drawing, steam = cafe.scene(n, painting)
     out = [paper(W, H), drawing]
-    for sx, sy in steam:                        # steam off the cups, its dashes drifting up
+    for sx, sy in steam:                        # steam off the cups, drawn as dashes
         for k, dx in enumerate((-3, 3)):
             out.append(f'<path d="M{sx + dx:.1f} {sy:.1f}c-5 -8 5 -13 0 -21s5 -13 0 -21" stroke="{DECK_INK}" stroke-opacity="0.55" stroke-width="0.6" stroke-linecap="round" stroke-dasharray="3 4" fill="none">'
-                       f'<animate attributeName="stroke-dashoffset" values="0;14" dur="{1.8 + k * 0.5}s" repeatCount="indefinite"/></path>')
+                       '</path>')
     # the latest essay, given room; the earlier ones listed under it
     def wrap(text, n):
         lines, cur = [], ""
