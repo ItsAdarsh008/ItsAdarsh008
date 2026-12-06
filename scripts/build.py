@@ -252,7 +252,7 @@ def deck():
         g = [f'<g class="deal" style="animation-delay:{delay:.2f}s;--d:{0.3 + delay:.2f}s">', card_frame(w, h, x0, y0, 12)]
         g.append(f'<text x="{x0 + pad}" y="{y0 + 25}" font-size="9.5" letter-spacing="1.35" fill="{DECK_INK}" fill-opacity="0.6">{esc(label.upper())}</text>')
         g.append(f'<svg x="{ax:.1f}" y="{ay:.1f}" width="{art}" height="{art}" viewBox="0 0 200 200" style="color:{DECK_INK}" overflow="hidden">'
-                 + doc["statics"] + peek_frames(doc, begin=2.4 + (wave.index(key)) * GAP, cycle=GAP * len(wave) + WAVE_REST) + "</svg>")
+                 + doc["statics"] + doc["rest"] + "</svg>")
         base = y0 + h - 18
         if key == "reelhouse":
             g.append(reelhouse_mark(x0 + pad, base + 1, 15))
@@ -333,7 +333,14 @@ def microbots_card(i=0):
     pad = 15
     art = w - 2 * pad + 4
     ax, ay = x0 + (w - art) / 2, y0 + 34
-    frames, labels = sequence([{"key": "v1", "doc": v1}, {"key": "floor", "doc": floor}], begin=2.0)
+    # the two bots in turn, each held SWAP seconds, swapped whole (no peek)
+    SWAP = 4.0
+    def turn(first):
+        vals = "visible;hidden" if first else "hidden;visible"
+        return f'<animate attributeName="visibility" values="{vals}" keyTimes="0;0.5" dur="{2 * SWAP}s" begin="2.4s" calcMode="discrete" repeatCount="indefinite"/>'
+    floor_rest = floor["rest"].replace(' class="bp-ink" pathLength="1"', "").replace(' class="bp-late"', "")
+    frames = f'<g>{turn(True)}{v1["rest"]}</g><g visibility="hidden">{turn(False)}{floor_rest}</g>'
+    labels = [(turn(True), "visible"), (turn(False), "hidden")]
     g = ['<g class="deal" style="--d:.3s">', card_frame(w, h, x0, y0, 12)]
     g.append(f'<text x="{x0 + pad}" y="{y0 + 25}" font-size="9.5" letter-spacing="1.35" fill="{DECK_INK}" fill-opacity="0.6">NOBODY IS IN CHARGE</text>')
     g.append(f'<svg x="{ax:.1f}" y="{ay:.1f}" width="{art}" height="{art}" viewBox="0 0 200 200" style="color:{DECK_INK}" overflow="hidden">'
