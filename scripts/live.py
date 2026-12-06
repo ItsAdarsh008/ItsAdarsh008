@@ -215,33 +215,34 @@ def writing_svg(posts):
     def meta(p):
         d = dt.date.fromisoformat(p["date"]).strftime("%b %d %Y").lower()
         return d + (f'  ·  {p["minutes"]} min read' if p.get("minutes") else "")
-    # the essay on a sheet of drafting paper, in the cafe's line weights, a fountain pen across it
-    import math
-    k = 0.0                                         # upright: the type reads cleanly
-    SX, SY, SW, SH = 40, 36, 440, 352
-    def sheet_pts(u0, v0, u1, v1, du=0, dv=0):
-        return [(SX + du + u, SY + dv + v + (du + u) * k) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+    # the essay in a top-spiral notebook, written on its ruled lines
+    SX, SY, SW = 40, 46, 440
+    RULE = 26
+    rows = 12
+    SH = 20 + RULE * rows
     poly = lambda pts: "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + "Z"
+    rect = lambda x0, y0, x1, y1: poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     ink = f'stroke="{DECK_INK}" stroke-linejoin="round"'
     face = cafe.FACE
-    # the sheet under it, a little up and to the right, and the sheet itself
-    under = sheet_pts(0, 0, SW, SH, du=10, dv=-8)
-    out.append(f'<path d="{poly(under)}" fill="{face}" {ink} stroke-width="0.6"/>')
-    out.append(f'<path d="{poly(under)}" fill="url(#hl)" fill-opacity="0.8"/>')
-    top = sheet_pts(0, 0, SW, SH)
-    out.append(f'<path d="{poly(top)}" fill="{face}" {ink} stroke-width="1.1"/>')
-    out.append(f'<path d="{poly(sheet_pts(12, 12, SW - 12, SH - 12))}" fill="none" {ink} stroke-width="0.4" stroke-opacity="0.45"/>')
-    # a binder clip at its top
-    cu = SW / 2
-    clip = sheet_pts(cu - 26, -9, cu + 26, 13)
-    out.append(f'<path d="{poly(clip)}" fill="{face}" {ink} stroke-width="1"/>')
-    out.append(f'<path d="{poly(clip)}" fill="url(#hc)"/>')
-    for su in (-16, 16):
-        bx, by = SX + cu + su, SY - 9 + (cu + su) * k
-        out.append(f'<path d="M{bx - 6:.1f} {by:.1f}C{bx - 7:.1f} {by - 22:.1f} {bx + 7:.1f} {by - 22:.1f} {bx + 6:.1f} {by:.1f}" fill="none" {ink} stroke-width="0.9"/>')
-    # everything written on the sheet, set in its plane
-    g = [f'<g transform="matrix(1 {k:.4f} 0 1 {SX} {SY})">']
-    u0, u1 = 30, SW - 30
+    # the back cover, a board a little larger than the pages, then the pages' edges under the top one
+    out.append(f'<path d="{rect(SX - 4, SY + 6, SX + SW + 5, SY + SH + 9)}" fill="{face}" {ink} stroke-width="1"/>')
+    out.append(f'<path d="{rect(SX - 4, SY + 6, SX + SW + 5, SY + SH + 9)}" fill="url(#hc)"/>')
+    for d_ in (6, 4, 2):
+        out.append(f'<path d="{rect(SX + d_ * 0.3, SY, SX + SW + d_ * 0.5, SY + SH + d_)}" fill="{face}" {ink} stroke-width="0.5"/>')
+    out.append(f'<path d="{rect(SX, SY, SX + SW, SY + SH)}" fill="{face}" {ink} stroke-width="1.1"/>')
+    # its ruling and the margin
+    for i in range(1, rows + 1):
+        yy = SY + 14 + RULE * i
+        out.append(f'<path d="M{SX + 8} {yy}H{SX + SW - 8}" stroke="{DECK_INK}" stroke-width="0.4" stroke-opacity="0.35"/>')
+    out.append(f'<path d="M{SX + 26} {SY + 22}V{SY + SH - 4}M{SX + 29} {SY + 22}V{SY + SH - 4}" stroke="{DECK_INK}" stroke-width="0.4" stroke-opacity="0.45"/>')
+    # the punched holes and the wire coiled through them
+    for k_ in range(int((SW - 24) / 14) + 1):
+        hx = SX + 14 + k_ * 14
+        out.append(f'<rect x="{hx - 2.2:.1f}" y="{SY + 6}" width="4.4" height="6" rx="2" fill="#e6e6e6" stroke="{DECK_INK}" stroke-width="0.5"/>')
+        out.append(f'<path d="M{hx - 1.6:.1f} {SY + 10}C{hx - 4:.1f} {SY - 12} {hx + 6:.1f} {SY - 12} {hx + 3.6:.1f} {SY + 3}" fill="none" {ink} stroke-width="0.9"/>')
+    # what's written on it, each line on a rule
+    base = lambda i: SY + 14 + RULE * i - 5
+    u0, u1 = SX + 40, SX + SW - 18
     first = posts[0]
     t_ = first["title"]
     if len(t_) <= 30:
@@ -250,32 +251,27 @@ def writing_svg(posts):
         words_ = t_.split()
         best = min(range(1, len(words_)), key=lambda i: abs(len(" ".join(words_[:i])) - len(" ".join(words_[i:]))))
         title = [" ".join(words_[:best]), " ".join(words_[best:])]
-    sub = wrap(first.get("sub", ""), 50)[:2]
-    g.append(f'<text x="{u0}" y="44" font-size="10.5" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{MONO}">WRITING</text>')
-    g.append(f'<text x="{u1}" y="44" text-anchor="end" font-size="11.5" fill="#3a3a3a">itsadarsh.substack.com</text>')
-    g.append(f'<path d="M{u0} 54H{u1}" stroke="{DECK_INK}" stroke-width="0.6"/>')
-    y = 80
-    g.append(f'<text x="{u0}" y="{y}" font-size="10" letter-spacing="0.4" fill="{FAINT}" style="{MONO}">latest  ·  {esc(meta(first))}</text>')
-    y += 34
+    sub = wrap(first.get("sub", ""), 48)[:2]
+    out.append(f'<text x="{u0}" y="{base(1)}" font-size="10.5" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{MONO}">WRITING</text>')
+    out.append(f'<text x="{u1}" y="{base(1)}" text-anchor="end" font-size="11.5" fill="#3a3a3a">itsadarsh.substack.com</text>')
+    out.append(f'<text x="{u0}" y="{base(2)}" font-size="10" letter-spacing="0.4" fill="{FAINT}" style="{MONO}">latest  ·  {esc(meta(first))}</text>')
+    r = 3
     for ln in title:
-        g.append(f'<text x="{u0}" y="{y}" font-size="24" letter-spacing="-0.3" fill="{DECK_INK}">{esc(ln)}</text>')
-        y += 30
+        out.append(f'<text x="{u0}" y="{base(r)}" font-size="23" letter-spacing="-0.3" fill="{DECK_INK}">{esc(ln)}</text>')
+        r += 1
     for ln in sub:
-        g.append(f'<text x="{u0}" y="{y}" font-size="13" fill="#555">{esc(ln)}</text>')
-        y += 18
-    y += 10
-    g.append(f'<text x="{u0}" y="{y}" font-size="10.5" font-weight="600" fill="{DECK_INK}" style="{MONO}">read &#8599;</text>')
-    y += 24
-    g.append(f'<path d="M{u0} {y}H{u1}" stroke="{DECK_INK}" stroke-width="0.5" stroke-dasharray="3 3"/>')
-    g.append(f'<text x="{u0}" y="{y + 18}" font-size="8.5" letter-spacing="1.6" fill="{FAINT}" style="{MONO}">PINNED</text>')
-    y += 42
-    g.append(f'<text x="{u0}" y="{y}" font-size="16" fill="{DECK_INK}">Core Values</text>')
-    g.append(f'<text x="{u0}" y="{y + 18}" font-size="12" fill="#555">some stuff I&#8217;ve picked up over the years that I hold on to</text>')
-    g.append(f'<text x="{u0}" y="{y + 38}" font-size="10" fill="{DECK_INK}" fill-opacity="0.7" style="{MONO}">read on adarshthoduvakkal.com &#8599;</text>')
-    g.append("</g>")
-    out.extend(g)
-    # a fountain pen lying across the sheet's corner
-    cx, cy, ang, L = 486, 384, math.radians(-30), 160
+        out.append(f'<text x="{u0}" y="{base(r)}" font-size="13" fill="#555">{esc(ln)}</text>')
+        r += 1
+    out.append(f'<text x="{u0}" y="{base(r)}" font-size="10.5" font-weight="600" fill="{DECK_INK}" style="{MONO}">read &#8599;</text>')
+    r += 2
+    out.append(f'<text x="{u0}" y="{base(r)}" font-size="8.5" letter-spacing="1.6" fill="{FAINT}" style="{MONO}">PINNED</text>')
+    r += 1
+    out.append(f'<text x="{u0}" y="{base(r)}" font-size="16" fill="{DECK_INK}">Core Values</text>')
+    out.append(f'<text x="{u1}" y="{base(r)}" text-anchor="end" font-size="10" fill="{DECK_INK}" fill-opacity="0.7" style="{MONO}">adarshthoduvakkal.com &#8599;</text>')
+    r += 1
+    out.append(f'<text x="{u0}" y="{base(r)}" font-size="12" fill="#555">some stuff I&#8217;ve picked up over the years that I hold on to</text>')
+    # a fountain pen lying across the notebook's corner
+    cx, cy, ang, L = 482, 388, math.radians(-30), 160
     ca, sa = math.cos(ang), math.sin(ang)
     def at(t, w):
         return (cx + (t - L / 2) * ca - w * sa, cy + (t - L / 2) * sa + w * ca)
