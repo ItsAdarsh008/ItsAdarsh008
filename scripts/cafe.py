@@ -167,10 +167,10 @@ def scene(n_posts):
     # a band of tile behind the counter
     for k in range(9):
         y = 1.08 + k * 0.07
-        s.line(P(0.45, y, 0), P(3.75, y, 0), "faint", 0.5)
+        s.line(P(0.45, y, 0), P(2.75, y, 0), "faint", 0.5)
         off = 0.0 if k % 2 else 0.1
         x = 0.45 + off
-        while x < 3.75:
+        while x < 2.75:
             if k < 8:
                 s.line(P(x, y, 0), P(x, y + 0.07, 0), "faint", 0.4)
             x += 0.2
@@ -193,6 +193,11 @@ def scene(n_posts):
     for u in (0.16, 0.2, 0.3, 0.39, 0.64, 0.75, 0.79):
         s.path(fmt([P(wx0 + u, wy0 + 0.09, 0), P(wx0 + u + 0.025, wy0 + 0.09, 0), P(wx0 + u + 0.025, wy0 + 0.12, 0), P(wx0 + u, wy0 + 0.12, 0)]), "faint", op=0.6)
     s.box(wx0 - 0.12, wx1 + 0.12, wy0 - 0.06, wy0, 0, 0.14)                                   # the sill
+
+    # ---------- guide lines under everything solid: the lamps' cords and centres, their cones of light ----------
+    for x in (1.52, 2.62, 3.78):
+        z = 0.52
+        s.line(P(x, 2.24, z), P(x, 2.56, z), "soft")
 
     # ---------- the shelf: jars of beans, a run of books, cups ----------
     sy = 1.86
@@ -285,21 +290,21 @@ def scene(n_posts):
         s.drum(hx, mz1 + 0.06, CT + 0.13, CT + 0.17, 0.055)                              # basket
         side = -1 if hx < 1.5 else 1
         s.box(min(hx + side * 0.05, hx + side * 0.24), max(hx + side * 0.05, hx + side * 0.24), CT + 0.135, CT + 0.155, mz1 + 0.05, mz1 + 0.07, "soft")
-        s.line(P(hx - 0.01, CT + 0.13, mz1 + 0.06), P(hx - 0.01, CT + 0.08, mz1 + 0.06), "faint")
-        s.line(P(hx + 0.01, CT + 0.13, mz1 + 0.06), P(hx + 0.01, CT + 0.08, mz1 + 0.06), "faint")
-        s.drum(hx, mz1 + 0.06, CT + 0.005, CT + 0.08, 0.04, 0.045)                       # the cup under it
     s.box(mx0 + 0.04, mx1 - 0.04, CT, CT + 0.03, mz1, mz1 + 0.14, "soft")                  # drip tray
-    wand = [P(mx1 + 0.02, CT + 0.36, 0.55), P(mx1 + 0.1, CT + 0.3, 0.58), P(mx1 + 0.12, CT + 0.12, 0.6)]
+    for hx in (mx0 + 0.2, mx1 - 0.2):
+        s.drum(hx, mz1 + 0.06, CT + 0.03, CT + 0.1, 0.04, 0.045)                         # the cup under each head
+    wand = [P(mx1 - 0.08, CT + 0.36, mz1), P(mx1 - 0.04, CT + 0.32, mz1 + 0.07), P(mx1 - 0.03, CT + 0.14, mz1 + 0.09)]
     s.path(fmt(wand, False), "ink")
+    s.out.append(f'<circle cx="{wand[0][0]:.1f}" cy="{wand[0][1]:.1f}" r="1.8" fill="{FACE}" stroke="{INK}" stroke-width="{LW["soft"]}"/>')
     # the pastry stand under its cloche
     sx_, sz_ = 2.45, 0.5
     s.drum(sx_, sz_, CT, CT + 0.14, 0.025)
     s.drum(sx_, sz_, CT + 0.14, CT + 0.155, 0.22)
+    dome = [P(sx_ - 0.2, CT + 0.155, sz_)] + [P(sx_ - 0.2 * math.cos(math.pi * i / 30), CT + 0.155 + 0.32 * math.sin(math.pi * i / 30), sz_) for i in range(31)]
+    s.out.append(f'<path d="{fmt(dome)}" fill="{FACE}"/>')
     s.drum(sx_, sz_, CT + 0.155, CT + 0.26, 0.15, hatch="hl")
-    cake_top = s.ring(sx_, CT + 0.26, sz_, 0.15)
     for t in (0.6, 1.4, 2.4):
         s.line(P(sx_, CT + 0.26, sz_), P(sx_ + 0.15 * math.cos(t), CT + 0.26, sz_ + 0.15 * math.sin(t)), "faint")
-    dome = [P(sx_ - 0.2, CT + 0.155, sz_)] + [P(sx_ - 0.2 * math.cos(math.pi * i / 30), CT + 0.155 + 0.32 * math.sin(math.pi * i / 30), sz_) for i in range(31)]
     s.path(fmt(dome, False), "soft")
     s.path(fmt([P(sx_ - 0.14 * math.cos(math.pi * i / 30), CT + 0.2 + 0.22 * math.sin(math.pi * i / 30), sz_) for i in range(4, 12)], False), "faint", op=0.7)
     s.drum(sx_, sz_, CT + 0.475, CT + 0.51, 0.025)
@@ -316,7 +321,7 @@ def scene(n_posts):
         while x < 3.7:
             sh.line(P(x, 0.1, cz1), P(x, CT - 0.09, cz1), "faint", 0.7)
             x += 0.08
-        sh.line(P(0.42, 0.1, cz1), P(3.78, 0.1, cz1), "soft")
+        sh.line(P(0.45, 0.1, cz1), P(3.75, 0.1, cz1), "soft")
     s.box(0.45, 3.75, 0.0, CT - 0.05, cz0, cz1, "ink", top=False, front_kids=slats)
     s.box(0.42, 3.78, CT - 0.05, CT, cz1, cz1 + 0.06, "ink", top=False)
 
@@ -324,11 +329,15 @@ def scene(n_posts):
     stools = (1.15, 1.95, 2.75)
     for x in stools:
         z = 1.22
+        s.centre(P(x, -0.02, z), P(x, 0.79, z))
         s.drum(x, z, 0, 0.02, 0.2)
+        ring = s.ring(x, 0.26, z, 0.15)
+        back = [p_ for p_, t in zip(ring, range(64)) if math.sin(2 * math.pi * t / 64) < 0]
+        frontr = [p_ for p_, t in zip(ring, range(64)) if math.sin(2 * math.pi * t / 64) >= 0]
+        s.path(fmt(back, False), "soft")
         s.drum(x, z, 0.02, 0.74, 0.025)
-        s.disc(x, z, 0.26, 0.15, "soft", fill=False)
+        s.path(fmt(frontr, False), "soft")
         s.drum(x, z, 0.74, 0.8, 0.2, w="ink")
-        s.centre(P(x, -0.02, z), P(x, 0.95, z))
 
     # ---------- a table for two at the window, a plant in the corner ----------
     tx, tz = 4.62, 1.05
@@ -342,6 +351,7 @@ def scene(n_posts):
         s.box(bxx - 0.02, bxx + 0.02, 0.5, 0.92, cz_ - 0.16, cz_ + 0.16, "ink")
         s.line(P(bxx, 0.62, cz_ - 0.16), P(bxx, 0.62, cz_ + 0.16), "faint")
         s.line(P(bxx, 0.78, cz_ - 0.16), P(bxx, 0.78, cz_ + 0.16), "faint")
+    s.centre(P(tx, -0.02, tz), P(tx, 0.75, tz))
     s.drum(tx, tz, 0, 0.02, 0.22)
     s.drum(tx, tz, 0.02, 0.72, 0.03)
     s.drum(tx, tz, 0.72, 0.76, 0.36)
@@ -349,8 +359,6 @@ def scene(n_posts):
         y = 0.76 + sum(t for _, _, _, t, _ in ((0.14, 0.1, 0.1, 0.04, None), (0.125, 0.09, -0.22, 0.035, "hd"), (0.13, 0.095, 0.32, 0.03, None))[:k])
         s.tbox(tx - 0.08 + 0.01 * k, tz - 0.02, y, y + th, hx, hz, ang, "ink" if k == 0 else "soft", ht)
     s.drum(tx + 0.18, tz + 0.05, 0.76, 0.86, 0.045, 0.055)
-    s.centre(P(tx, -0.02, tz), P(tx, 0.95, tz))
-    steam.append(P(tx + 0.18, 0.89, tz + 0.05))
     # the fig in the corner
     s.drum(5.42, 0.32, 0, 0.36, 0.11, 0.14)
     s.line(P(5.42, 0.36, 0.32), P(5.42, 1.28, 0.32), "soft")
@@ -361,16 +369,12 @@ def scene(n_posts):
         foliage(c[0], c[1], r, r * 0.8, k=11)
 
     # ---------- the lamps over the counter ----------
+    s.box(1.0, 4.2, 2.56, 2.66, 0.46, 0.58, "ink")             # the beam they hang from
+    for x in (1.52, 2.62, 3.78):
+        s.drum(x, 0.52, 2.54, 2.56, 0.04, cap=False)
     lamps = (1.52, 2.62, 3.78)
     for x in lamps:
         z = 0.52
-        s.centre(P(x, 1.96, z), P(x, 2.5, z))
-        s.line(P(x, 2.24, z), (P(x, 2.24, z)[0], -2), "faint", 0.7)
-        # the cone of light, from the rim's two sides down to where it meets the counter
-        ts = math.atan2(EZ[0], EX[0])
-        for a_ in (ts, ts + math.pi):
-            ux, uz = math.cos(a_), math.sin(a_)
-            s.line(P(x + 0.16 * ux, 2.06, z + 0.16 * uz), P(x + 0.5 * ux, CT + 0.48, z + 0.5 * uz), "faint", 0.5, "1.5 3")
         bulb = P(x, 2.05, z)
         s.out.append(f'<circle cx="{bulb[0]:.1f}" cy="{bulb[1]:.1f}" r="4.2" fill="{FACE}" stroke="{INK}" stroke-width="{LW["soft"]}"/>')
         s.drum(x, z, 2.2, 2.24, 0.03)
@@ -378,21 +382,24 @@ def scene(n_posts):
 
     # ---------- the one dimension, and the named parts ----------
     # the run of books on the shelf is dimensioned as what it is: the essays
-    y_dim = sy + 0.62
-    a, b = P(books_x[0], y_dim, 0.13), P(books_x[1], y_dim, 0.13)
-    s.line(P(books_x[0], sy + 0.36, 0.13), (a[0], a[1] - 4), "faint")
-    s.line(P(books_x[1], sy + 0.36, 0.13), (b[0], b[1] - 4), "faint")
+    zf = 0.26
+    y_dim = sy - 0.13
+    e0, e1 = P(books_x[0], sy - 0.03, zf), P(books_x[1], sy - 0.03, zf)
+    a, b = P(books_x[0], y_dim, zf), P(books_x[1], y_dim, zf)
+    s.line(e0, (a[0], a[1] + 4), "faint")
+    s.line(e1, (b[0], b[1] + 4), "faint")
     s.line(a, b, "faint")
     ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    c, si = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     for p_, sgn in ((a, 1), (b, -1)):
-        c, si = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-        tip = p_
         l1 = (p_[0] + sgn * 6 * c - 2 * si, p_[1] + sgn * 6 * si + 2 * c)
         l2 = (p_[0] + sgn * 6 * c + 2 * si, p_[1] + sgn * 6 * si - 2 * c)
-        s.out.append(f'<path d="{fmt([tip, l1, l2])}" fill="{INK}"/>')
+        s.out.append(f'<path d="{fmt([p_, l1, l2])}" fill="{INK}"/>')
     mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
     word = f"{n_posts} essay" + ("s" if n_posts != 1 else "")
-    s.out.append(f'<text x="{mid[0]:.1f}" y="{mid[1] - 5:.1f}" text-anchor="middle" transform="rotate({ang:.1f} {mid[0]:.1f} {mid[1]:.1f})" class="dm">{word}</text>')
+    tw = len(word) * 6.2 + 8
+    s.out.append(f'<g transform="rotate({ang:.1f} {mid[0]:.1f} {mid[1]:.1f})"><rect x="{mid[0] - tw / 2:.1f}" y="{mid[1] + 2:.1f}" width="{tw:.1f}" height="12" fill="{FACE}"/>'
+                 f'<text x="{mid[0]:.1f}" y="{mid[1] + 11.5:.1f}" text-anchor="middle" class="dm">{word}</text></g>')
 
     # the named parts, their labels kept clear of the drawing
     m = P(1.5, CT + 0.3, mz1)
@@ -401,6 +408,6 @@ def scene(n_posts):
     s.callout(g, (OX - 40, g[1] - 14), "grinder", "end")
     oc = P(0.45, 0.5, cz1)
     s.callout(oc, (OX - 40, oc[1] + 30), "oak counter", "end")
-    ws = P(4.5, wy1 + 0.36, 0)
+    ws = P(wx0 + wr, wy1 + wr + 0.08, 0)
     s.callout(ws, (ws[0] - 30, 52), "window seat", "end")
     return defs() + "".join(s.out), steam
