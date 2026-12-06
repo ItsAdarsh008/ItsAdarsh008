@@ -347,38 +347,47 @@ def microbots_card(i=0):
 
 
 def parts_strip():
-    """The rest of the bench as a drawing's parts list, ruled like the revision
-    block and the title block: number, part, what it is, one figure."""
-    W = 1280
-    rows = [
-        ("01", "magic-hour-remotion", "every magic hour ai tool as a remotion component", "merged into remotion"),
-        ("02", "second look", "a cultural pre-flight check for ad campaigns", "magic hour api"),
-        ("03", "honk", "paste your schedule, see who shares your classes", "5 universities"),
-        ("04", "nfc business card", "a pcb that lights up when it's tapped", "$0.69 bom"),
-        ("05", "access pad", "a macropad for windows accessibility", "qmk · kicad"),
-    ]
-    head, rh = 46, 36
-    H = 12 + head + rh * (len(rows) + 1) + 12
-    x0, x1, y0 = 12, W - 12, 12
-    cols = [x0, 96, 330, 920, x1]
+    """The rest of the bench as a parts drawer: a tray of compartments, a small
+    blueprint of each part in its own, a tag with its number and what it is."""
+    W, H = 1280, 344
     mono = "font-family:M,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
-    g = [paper(W, H, r=14), f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{H - 24}" fill="none" stroke="{DECK_INK}" stroke-width="1.4"/>',
-         f'<text x="{x0 + 16}" y="{y0 + 29}" font-size="11" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{mono}">PARTS LIST</text>',
-         f'<text x="{x1 - 16}" y="{y0 + 29}" text-anchor="end" font-size="13" fill="#3a3a3a">also on the bench</text>']
-    y = y0 + head
-    g.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{DECK_INK}" stroke-opacity="0.6"/>')
-    for i, lab in enumerate(["NO.", "PART", "DESCRIPTION", "NOTE"]):
-        g.append(f'<text x="{cols[i] + 16}" y="{y + 23}" font-size="9.5" letter-spacing="1.5" fill="{FAINT}" style="{mono}">{lab}</text>')
-    for c in cols[1:-1]:
-        g.append(f'<line x1="{c}" y1="{y}" x2="{c}" y2="{H - 12}" stroke="{DECK_INK}" stroke-opacity="0.6"/>')
-    for k, (no, part, desc, note) in enumerate(rows):
-        y += rh
-        g.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{DECK_INK}" stroke-opacity="{0.6 if k == 0 else 0.22}"/>')
-        g.append(f'<text x="{cols[0] + 16}" y="{y + 23}" font-size="12.5" fill="{DECK_INK}" fill-opacity="0.7" style="{mono}">{no}</text>')
-        g.append(f'<text x="{cols[1] + 16}" y="{y + 23}" font-size="13.5" font-weight="600" fill="{DECK_INK}">{esc(part)}</text>')
-        g.append(f'<text x="{cols[2] + 16}" y="{y + 23}" font-size="13.5" fill="{DECK_INK}">{esc(desc)}</text>')
-        g.append(f'<text x="{cols[3] + 16}" y="{y + 23}" font-size="12.5" fill="{DECK_INK}" fill-opacity="0.7" style="{mono}">{esc(note)}</text>')
-    write("parts.svg", svg_doc(W, H, "".join(g), css=mono_css(), title="parts list: magic-hour-remotion, second look, honk, nfc business card, access pad"))
+    parts = [
+        ("remotion", "01", "magic-hour-remotion", "merged into remotion"),
+        ("look", "02", "second look", "ad culture check"),
+        ("honk", "03", "honk", "5 universities"),
+        ("card", "04", "nfc business card", "$0.69 bom"),
+        ("pad", "05", "access pad", "qmk macropad"),
+    ]
+    g = [paper(W, H, r=14),
+         f'<text x="28" y="36" font-size="11" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{mono}">PARTS DRAWER</text>',
+         f'<text x="{W - 28}" y="36" text-anchor="end" font-size="13" fill="#3a3a3a">also on the bench</text>']
+    tx0, ty0, tx1, ty1 = 22, 52, W - 22, H - 22
+    # the tray: a thick rim, and inside it a lip of shade along the top of each compartment
+    g.append(f'<rect x="{tx0}" y="{ty0}" width="{tx1 - tx0}" height="{ty1 - ty0}" rx="6" fill="none" stroke="{DECK_INK}" stroke-width="1.6"/>')
+    g.append(f'<rect x="{tx0 + 6}" y="{ty0 + 6}" width="{tx1 - tx0 - 12}" height="{ty1 - ty0 - 12}" rx="3" fill="none" stroke="{DECK_INK}" stroke-opacity="0.45"/>')
+    g.append('<defs><pattern id="lip" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V3" stroke="#0a0a0b" stroke-width="0.45"/></pattern></defs>')
+    n = len(parts)
+    cw = (tx1 - tx0 - 12) / n
+    for i, (key, no, name, note) in enumerate(parts):
+        cx0 = tx0 + 6 + i * cw
+        if i:
+            g.append(f'<line x1="{cx0:.1f}" y1="{ty0 + 6}" x2="{cx0:.1f}" y2="{ty1 - 6}" stroke="{DECK_INK}" stroke-width="1.4"/>')
+            g.append(f'<line x1="{cx0 + 5:.1f}" y1="{ty0 + 6}" x2="{cx0 + 5:.1f}" y2="{ty1 - 6}" stroke="{DECK_INK}" stroke-opacity="0.3"/>')
+        g.append(f'<rect x="{cx0 + (5 if i else 0):.1f}" y="{ty0 + 6}" width="{cw - (5 if i else 0):.1f}" height="9" fill="url(#lip)" fill-opacity="0.5"/>')
+        # the real thing, from its repo, set in the compartment like a print in a tray
+        jpg = base64.b64encode(open(os.path.join(ROOT, "scripts", "parts", f"{key}.jpg"), "rb").read()).decode()
+        px, py, pw, ph = cx0 + 14, ty0 + 22, cw - 28, 188
+        g.append(f'<clipPath id="cp{i}"><rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="{ph}" rx="4"/></clipPath>')
+        g.append(f'<image href="data:image/jpeg;base64,{jpg}" x="{px:.1f}" y="{py}" width="{pw:.1f}" height="{ph}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp{i})"/>')
+        g.append(f'<rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="{ph}" rx="4" fill="none" stroke="{DECK_INK}" stroke-opacity="0.5"/>')
+        # its tag
+        ty = ty1 - 50
+        g.append(f'<rect x="{cx0 + 14:.1f}" y="{ty}" width="{cw - 28:.1f}" height="36" rx="4" fill="#fbfbfb" stroke="{DECK_INK}" stroke-opacity="0.35"/>')
+        g.append(f'<text x="{cx0 + 24:.1f}" y="{ty + 15}" font-size="9" letter-spacing="1.2" fill="{FAINT}" style="{mono}">NO. {no}</text>')
+        g.append(f'<text x="{cx0 + 24:.1f}" y="{ty + 29}" font-size="12.5" font-weight="600" fill="{DECK_INK}">{esc(name)}</text>')
+        g.append(f'<text x="{cx0 + cw - 24:.1f}" y="{ty + 15}" text-anchor="end" font-size="9.5" fill="{DECK_INK}" fill-opacity="0.55" style="{mono}">{esc(note)}</text>')
+    css = mono_css() + BP_CSS
+    write("parts.svg", svg_doc(W, H, "".join(g), css=css, title="parts drawer: magic-hour-remotion, second look, honk, nfc business card, access pad"))
 
 
 # ------------------------------------------------------------------ talk to me about
@@ -398,19 +407,13 @@ def talk():
         body.append(f'<text x="{tx}" y="175" text-anchor="{anchor}" font-size="11.5" font-weight="{600 if k == 0 else 400}" fill="#121212" '
                     f'fill-opacity="{1 if k == 0 else 0.55}" letter-spacing="0.3" style="{mono}">{a} · {bb}</text>')
     body.append(f'<circle cx="{x1 + seg * 0.78:.0f}" cy="148" r="5.5" fill="#121212"><animate attributeName="r" values="5.5;7;5.5" dur="2.4s" repeatCount="indefinite"/></circle>')
-    # the right-hand column: what else is on my mind, then the call
+    # the right-hand column: a robot arm, drawn as the deck draws, then the call
     cx0, cx1 = 830, W - 40
     body.append(f'<line x1="{cx0 - 30}" y1="36" x2="{cx0 - 30}" y2="{H - 36}" stroke="#121212" stroke-opacity="0.12"/>')
-    body.append(f'<text x="{cx0}" y="58" font-size="12" letter-spacing="0.6" fill="{FAINT}" style="{mono}">also on my mind</text>')
-    tags = ["swarm robotics", "programmable matter", "robot learning", "consumer apps", "growth"]
-    x, y = cx0, 76
-    for t in tags:
-        w = len(t) * 7.1 + 24
-        if x + w > cx1:
-            x, y = cx0, y + 34
-        body.append(f'<rect x="{x}" y="{y}" width="{w:.0f}" height="26" rx="13" fill="none" stroke="#121212" stroke-opacity="0.28"/>')
-        body.append(f'<text x="{x + w / 2:.0f}" y="{y + 17.5}" text-anchor="middle" font-size="12.5" fill="#121212">{t}</text>')
-        x += w + 8
+    arm = json.load(open(os.path.join(ROOT, "scripts", "blueprint", "out", "arm.json")))
+    body.append(f'<svg x="{cx0 - 10}" y="14" width="182" height="182" viewBox="0 0 200 200" style="color:#0a0a0b" overflow="visible">'
+                + arm["statics"] + arm["rest"] + "</svg>")
+    body.append(f'<text x="{cx1}" y="58" text-anchor="end" font-size="12" letter-spacing="0.6" fill="{FAINT}" style="{mono}">fig. 1 · six-axis arm</text>')
     by = H - 62
     body.append(f'<rect x="{cx1 - 236}" y="{by}" width="236" height="40" rx="11" fill="#fbfbfb" stroke="#121212" stroke-opacity="0.2"/>')
     body.append(f'<g transform="translate({cx1 - 220} {by + 10})" fill="none" stroke="#121212" stroke-width="1.5" stroke-linecap="round">'
@@ -418,7 +421,7 @@ def talk():
                 '<line x1="5" y1="0" x2="5" y2="3.5"/><line x1="13" y1="0" x2="13" y2="3.5"/></g>')
     body.append(f'<text x="{cx1 - 190}" y="{by + 25}" font-size="14.5" fill="#121212">book a 30 min call</text>')
     body.append(f'<text x="{cx1 - 16}" y="{by + 25}" font-size="13" fill="#121212" text-anchor="end">↗</text>')
-    write("talk.svg", svg_doc(W, H, "".join(body), title="talk to me about BCIs, physical AI and anything new"))
+    write("talk.svg", svg_doc(W, H, "".join(body), css=mono_css() + BP_CSS, title="talk to me about BCIs, physical AI and anything new"))
 
 
 # ------------------------------------------------------------------ footer

@@ -18,10 +18,14 @@ const WIDTH = [0, 0.35, 0.5, 0.75, 1.15];
 const MONO = "M,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const WHOLE: [number, number, number, number] = [24, 30, 176, 150];
 const PEEK = 0.62;
+/** drawings that only sit still (the talk card's arm, the parts drawer), framed tighter */
+const STILL = new Set(["arm", "part_remotion", "part_look", "part_honk", "part_card", "part_pad"]);
+const TIGHT: [number, number, number, number] = [16, 16, 184, 184];
 /** how far a card opens when it peeks: far enough, for the floor bot, that its parts are named as the site's side view names them */
 const PEEK_BY: Record<string, number> = { microbots: 1, microbot_v1: 1 };
 
 function roomFor(names: string[]) {
+  if (!names.length) return { size: 9, apart: WHOLE };
   const longest = Math.max(...names.map((n) => n.length));
   const size = Math.min(11, Math.max(7, 47 / (longest * 0.6)));
   const margin = longest * 0.6 * size + 11;
@@ -31,7 +35,7 @@ function roomFor(names: string[]) {
 const fade = (from: number, to: number, x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
 /** one pose of a blueprint, as BlueprintSvg would draw it (less the names, which only come fully open) */
-function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: string, plot: boolean, nameSize = 9) {
+function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: string, plot: boolean, nameSize = 9, still = false) {
   const f = draw(bp, pose, fitAt(fits, pose.open, pose.cut));
   const shut = 1 - fade(0.05, 0.45, Math.max(pose.open, pose.cut));
   const ink = plot ? ' class="bp-ink" pathLength="1"' : "";
@@ -44,7 +48,7 @@ function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: s
     if (w > 0 && op.kind !== "cap") out.push(`<path${ink} fill="none" stroke="currentColor" stroke-width="${w}"${op.kind === "mark" ? ' stroke-opacity="0.7"' : ""} d="${op.d}"/>`);
   }
   out.push("</g>");
-  if (shut > 0) {
+  if (shut > 0 && !still) {
     out.push(`<g${late} fill="none" stroke="currentColor" stroke-width="0.4" stroke-opacity="${(0.4 * shut).toFixed(3)}" stroke-dasharray="2 1.6">${f.hidden.map((d) => `<path d="${d}"/>`).join("")}</g>`);
     out.push(`<g opacity="${shut.toFixed(3)}">`);
     if (f.centres) out.push(`<path${late} d="${f.centres}" fill="none" stroke="currentColor" stroke-width="0.35" stroke-opacity="0.7" stroke-dasharray="6 1.5 1 1.5"/>`);
@@ -85,7 +89,7 @@ function statics(id: string) {
 for (const name of NAMES) {
   const bp = blueprint(name) as Blueprint;
   const room = roomFor(bp.parts.map((p) => p.name));
-  const fits = fitFor(bp, WHOLE, room.apart);
+  const fits = fitFor(bp, STILL.has(name) ? TIGHT : WHOLE, room.apart);
   const id = `h${name.slice(0, 3)}`;
   const kind = bp.reveal.kind;
   // the peek, eased along a half cosine the way the site glides it
@@ -96,7 +100,7 @@ for (const name of NAMES) {
   const peek = Array.from({ length: steps }, (_, i) => frame(bp, pose(at((i + 1) / steps)), fits, id, false, room.size));
   const doc = {
     statics: statics(id),
-    rest: frame(bp, pose(0), fits, id, true),
+    rest: frame(bp, pose(0), fits, id, true, room.size, STILL.has(name)),
     peek,
   };
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(doc));

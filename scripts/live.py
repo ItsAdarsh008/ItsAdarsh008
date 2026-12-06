@@ -41,7 +41,7 @@ def mono_css():
 
 
 def http(url, data=None):
-    req = urllib.request.Request(url, data=data, headers={"User-Agent": "profile-live", "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" if "substack" in url else "profile-live"), "Accept": ("application/rss+xml, application/xml;q=0.9, */*;q=0.8" if "substack" in url else "application/vnd.github+json")})
     tok = os.environ.get("GITHUB_TOKEN")
     if tok and "github.com" in url:
         req.add_header("Authorization", f"Bearer {tok}")
