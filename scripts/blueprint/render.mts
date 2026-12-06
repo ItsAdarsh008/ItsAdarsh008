@@ -35,14 +35,14 @@ function roomFor(names: string[]) {
 const fade = (from: number, to: number, x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
 /** one pose of a blueprint, as BlueprintSvg would draw it (less the names, which only come fully open) */
-function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: string, plot: boolean, nameSize = 9, still = false) {
+function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: string, plot: boolean, nameSize = 9, still = false, thin = 1) {
   const f = draw(bp, pose, fitAt(fits, pose.open, pose.cut));
   const shut = 1 - fade(0.05, 0.45, Math.max(pose.open, pose.cut));
   const ink = plot ? ' class="bp-ink" pathLength="1"' : "";
   const late = plot ? ' class="bp-late"' : "";
   const out: string[] = ['<g stroke-linejoin="round" stroke-linecap="round">'];
   for (const op of f.ops) {
-    const w = WIDTH[op.line];
+    const w = WIDTH[op.line] * thin;
     if (op.kind === "face" || op.kind === "cap") out.push(`<path fill="#f2f2f2" fill-rule="evenodd" d="${op.d}"/>`);
     if (op.hatch > 0) out.push(`<path fill="url(#${id}${op.hatch === 2 ? "b" : ""})" fill-opacity="${op.kind === "cap" ? 0.75 : 0.55}" fill-rule="evenodd" d="${op.d}"/>`);
     if (w > 0 && op.kind !== "cap") out.push(`<path${ink} fill="none" stroke="currentColor" stroke-width="${w}"${op.kind === "mark" ? ' stroke-opacity="0.7"' : ""} d="${op.d}"/>`);
@@ -76,7 +76,7 @@ function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: s
 function statics(id: string) {
   const pats = [45, -45]
     .map((deg, i) => {
-      const s = i ? 2.4 : 3;
+      const s = (i ? 2.4 : 3);
       return `<pattern id="${id}${i ? "b" : ""}" width="${s}" height="${s}" patternUnits="userSpaceOnUse" patternTransform="rotate(${deg})"><path d="M0 0V${s}" stroke="currentColor" stroke-width="0.45"/></pattern>`;
     })
     .join("");
@@ -97,7 +97,7 @@ for (const name of NAMES) {
   const depth = PEEK_BY[name] ?? PEEK;
   const at = (k: number) => depth * (1 - Math.cos(Math.PI * k)) / 2;
   const pose = (v: number): Pose => ({ yaw: 0, pitch: 0, open: kind === "open" ? v : 0, cut: kind === "cut" ? v : 0 });
-  const peek = Array.from({ length: steps }, (_, i) => frame(bp, pose(at((i + 1) / steps)), fits, id, false, room.size));
+  const peek = STILL.has(name) ? [] : Array.from({ length: steps }, (_, i) => frame(bp, pose(at((i + 1) / steps)), fits, id, false, room.size));
   const doc = {
     statics: statics(id),
     rest: frame(bp, pose(0), fits, id, true, room.size, STILL.has(name)),

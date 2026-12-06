@@ -1,296 +1,353 @@
-"""The cafe behind the writing section, drawn in the deck's hand: thin ink lines,
-hatching for shade, paper fill so near things cover far ones.
+"""The cafe behind the writing section, drawn the way the deck's blueprints are:
+an axonometric of a counter, its shelf and a window seat, in hairlines on paper,
+round things as true ellipses with their centre lines, the cut wall and floor
+hatched, one dimension and a few named parts.
 
-scene(n) returns the drawing's SVG body with the menu board sized for n posts,
-and board(n) the board's face, where the caller writes the posts.
+Everything is laid out in metres and projected here; objects are drawn back to
+front with paper-filled faces, so nearer ones cover farther ones.
 """
 
 import math
-import random
 
-W, H = 1280, 440
 INK = "#0a0a0b"
-PAPER = "#f6f6f4"
-FLOOR = 410
-LAMPS = (600, 800, 985)
-STEAM = [(990, 268), (296, 322)]
-BOARD_X0, BOARD_Y0, BOARD_X1 = 48, 44, 466
+FACE = "#f2f2f2"
+W, H = 1280, 440
+
+# the projection: x along the room, z toward you, y up (per metre, in px)
+S = 98
+EX = (S * math.cos(math.radians(5)), S * math.sin(math.radians(5)))
+EZ = (-S * 0.43, S * 0.36)
+OX, OY = 690, 300          # where the room's back-left floor corner lands
+
+LW = {"bold": 1.25, "ink": 0.9, "soft": 0.6, "faint": 0.42}
 
 
-def board(n):
-    return (BOARD_X0, BOARD_Y0, BOARD_X1, BOARD_Y0 + 106 + 52 * max(n, 2))
+def P(x, y, z):
+    return (OX + x * EX[0] + z * EZ[0], OY + x * EX[1] + z * EZ[1] - y * S)
 
 
-def defs():
-    return (
-        "<defs>"
-        f'<pattern id="ch1" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V3.4" stroke="{INK}" stroke-width="0.45"/></pattern>'
-        f'<pattern id="ch2" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V2.2" stroke="{INK}" stroke-width="0.55"/></pattern>'
-        f'<pattern id="ch3" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V3.4" stroke="{INK}" stroke-width="0.4"/></pattern>'
-        "</defs>"
-    )
+def fmt(pts, close=True):
+    return "M" + "L".join(f"{a:.1f} {b:.1f}" for a, b in pts) + ("Z" if close else "")
 
 
-class Pen:
+class Sheet:
     def __init__(self):
         self.out = []
 
-    def p(self, d, w=1.0, fill="none", op=1.0, extra=""):
+    def path(self, d, w="ink", fill="none", op=1.0, dash=None, extra=""):
         o = f' stroke-opacity="{op}"' if op != 1 else ""
-        self.out.append(f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{w}"{o} stroke-linecap="round" stroke-linejoin="round"{extra}/>')
+        da = f' stroke-dasharray="{dash}"' if dash else ""
+        self.out.append(f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{LW[w]}"{o}{da} stroke-linejoin="round" stroke-linecap="round"{extra}/>')
 
-    def solid(self, d, w=1.0):            # a shape that hides what's behind it
-        self.p(d, w, fill=PAPER)
+    def face(self, pts, w="ink", hatch=None):
+        d = fmt(pts)
+        self.out.append(f'<path d="{d}" fill="{FACE}"/>')
+        if hatch:
+            self.out.append(f'<path d="{d}" fill="url(#{hatch})"/>')
+        if w:
+            self.path(d, w)
 
-    def shade(self, d, pat="ch1"):
-        self.out.append(f'<path d="{d}" fill="url(#{pat})" fill-rule="evenodd" stroke="none"/>')
+    def line(self, a, b, w="soft", op=1.0, dash=None):
+        self.path(fmt([a, b], False), w, op=op, dash=dash)
+
+    def centre(self, a, b):
+        self.line(a, b, "faint", 0.8, "7 2 1.2 2")
+
+    # ---------- solids ----------
+    def box(self, x0, x1, y0, y1, z0, z1, w="ink", top=True, hatch=None, front_kids=None, top_kids=None):
+        """Top, front (+z) and left (-x) are the faces that look at you."""
+        self.face([P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], w, hatch.get("left") if hatch else None)
+        self.face([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], w, hatch.get("front") if hatch else None)
+        if front_kids:
+            front_kids(self)
+        if top:
+            self.face([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], w, hatch.get("top") if hatch else None)
+            if top_kids:
+                top_kids(self)
+
+    def ring(self, cx, y, cz, r, n=64):
+        return [P(cx + r * math.cos(t), y, cz + r * math.sin(t)) for t in (2 * math.pi * i / n for i in range(n))]
+
+    def drum(self, cx, cz, y0, y1, r0, r1=None, w="ink", hatch=None, cap=True, open_top=False):
+        """A cylinder (or a frustum, r0 at the bottom, r1 at the top) standing on end."""
+        r1 = r0 if r1 is None else r1
+        ts = math.atan2(EZ[0], EX[0])           # where the sides turn away
+        half = lambda y, r, a: [P(cx + r * math.cos(t), y, cz + r * math.sin(t)) for t in (a + math.pi * i / 32 for i in range(33))]
+        lo_a, lo_b = half(y0, r0, ts), half(y0, r0, ts + math.pi)
+        front = (lo_a if sum(p[1] for p in lo_a) > sum(p[1] for p in lo_b) else lo_b)
+        a0 = ts if front is lo_a else ts + math.pi
+        top_front = half(y1, r1, a0)
+        body = front + top_front[::-1]
+        self.out.append(f'<path d="{fmt(body)}" fill="{FACE}"/>')
+        if hatch:
+            self.out.append(f'<path d="{fmt(body)}" fill="url(#{hatch})"/>')
+        self.path(fmt(front, False), w)
+        self.line(front[0], top_front[0], w)
+        self.line(front[-1], top_front[-1], w)
+        if cap:
+            ring = self.ring(cx, y1, cz, r1)
+            if open_top:
+                self.path(fmt(ring), w)
+            else:
+                self.face(ring, w)
+
+    def disc(self, cx, cz, y, r, w="ink", fill=True):
+        ring = self.ring(cx, y, cz, r)
+        if fill:
+            self.face(ring, w)
+        else:
+            self.path(fmt(ring), w)
+
+    def callout(self, at, to, text, anchor="start"):
+        self.path(fmt([at, to, (to[0] + (40 if anchor == "start" else -40), to[1])], False), "faint")
+        self.out.append(f'<circle cx="{at[0]:.1f}" cy="{at[1]:.1f}" r="1.6" fill="{INK}"/>')
+        tx = to[0] + (44 if anchor == "start" else -44)
+        self.out.append(f'<text x="{tx:.1f}" y="{to[1] + 3:.1f}" text-anchor="{anchor}" class="cl">{text}</text>')
 
 
-def rect(x0, y0, x1, y1):
-    return f"M{x0} {y0}H{x1}V{y1}H{x0}Z"
+def defs():
+    pat = lambda i, a, s, w: (f'<pattern id="{i}" width="{s}" height="{s}" patternUnits="userSpaceOnUse" patternTransform="rotate({a})">'
+                              f'<path d="M0 0V{s}" stroke="{INK}" stroke-width="{w}"/></pattern>')
+    return "<defs>" + pat("hc", 45, 3.2, 0.45) + pat("hd", -45, 2.4, 0.45) + pat("hl", 45, 5, 0.35) + "</defs>"
 
 
-def rrect(x0, y0, x1, y1, r):
-    return (f"M{x0 + r} {y0}H{x1 - r}Q{x1} {y0} {x1} {y0 + r}V{y1 - r}Q{x1} {y1} {x1 - r} {y1}"
-            f"H{x0 + r}Q{x0} {y1} {x0} {y1 - r}V{y0 + r}Q{x0} {y0} {x0 + r} {y0}Z")
+def scene(n_posts):
+    s = Sheet()
+    D = 1.75                      # the room's depth, wall face to the front edge of the floor
+    L = 5.6                       # its length
+    HW = 2.35                     # the wall's height
 
+    # ---------- the floor slab, cut along its front and left edges ----------
+    s.face([P(0, 0, 0), P(L, 0, 0), P(L, 0, D), P(0, 0, D)], "ink")
+    for k in range(1, 14):        # boards
+        z = D * k / 14
+        s.line(P(0, 0, z), P(L, 0, z), "faint", 0.55)
+    s.face([P(0, -0.1, D), P(L, -0.1, D), P(L, 0, D), P(0, 0, D)], "ink", "hc")
+    s.face([P(0, -0.1, 0), P(0, -0.1, D), P(0, 0, D), P(0, 0, 0)], "ink", "hc")
 
-def ell(cx, cy, rx, ry):
-    return f"M{cx - rx} {cy}a{rx} {ry} 0 1 0 {2 * rx} 0a{rx} {ry} 0 1 0 {-2 * rx} 0Z"
-
-
-def leaf(x, y, ang, s=1.0):
-    """A leaf with its vein, pointing along ang."""
-    c, si = math.cos(ang), math.sin(ang)
-    P = lambda u, v: f"{x + (u * c - v * si) * s:.1f} {y + (u * si + v * c) * s:.1f}"
-    return (f"M{P(0, 0)}C{P(3, -6)} {P(10, -6)} {P(13, 0)}C{P(10, 6)} {P(3, 6)} {P(0, 0)}Z", f"M{P(1, 0)}L{P(11, 0)}")
-
-
-def scene(n):
-    pen = Pen()
-    rnd = random.Random(7)
-    x0, y0, x1, y1 = board(n)
-
-    # ---------- the back wall: a band of tile behind the counter ----------
-    for r, y in enumerate(range(200, 300, 11)):
-        pen.p(f"M528 {y}H1040", 0.5, op=0.22)
-        off = 0 if r % 2 else 13
-        for x in range(528 + off, 1040, 26):
-            pen.p(f"M{x} {y}V{min(y + 11, 300)}", 0.5, op=0.22)
-    pen.p("M528 200H1040", 0.7, op=0.5)
-
-    # ---------- the window ----------
-    wx0, wx1, base = 1062, 1234, 300
-    cx, rr = (wx0 + wx1) / 2, (wx1 - wx0) / 2
-    top = base - 170
-    outer = f"M{wx0 - 9} {base + 8}V{top}A{rr + 9} {rr + 9} 0 0 1 {wx1 + 9} {top}V{base + 8}Z"
-    inner = f"M{wx0} {base}V{top}A{rr} {rr} 0 0 1 {wx1} {top}V{base}Z"
-    pen.solid(outer, 1.2)
-    pen.p(inner, 1.0)
-    # the street through the glass: rooftops, a tree, the far kerb
-    pen.p(f"M{wx0} 262H{wx0 + 20}V226L{wx0 + 38} 212L{wx0 + 56} 226V250H{wx0 + 72}V232H{wx0 + 98}V262", 0.6, op=0.55)
-    pen.p(f"M{wx0 + 30} 238h6v7h-6zM{wx0 + 44} 238h6v7h-6zM{wx0 + 80} 242h5v7h-5z", 0.5, op=0.5)
-    pen.p(f"M{wx0} 272H{wx1}", 0.6, op=0.45)
-    tcx, tcy = cx + 44, 172
-    pts = []
-    for k in range(17):
-        a = 2 * math.pi * k / 17
-        pts.append((tcx + (36 + rnd.uniform(-3, 4)) * math.cos(a), tcy + (30 + rnd.uniform(-3, 3)) * math.sin(a)))
-    d = f"M{pts[0][0]:.1f} {pts[0][1]:.1f}" + "".join(f"A8 8 0 0 1 {x:.1f} {y:.1f}" for x, y in pts[1:] + pts[:1]) + "Z"
-    pen.p(f"M{tcx - 3} 200V272M{tcx + 3} 200V272M{tcx} 222l-12 -12M{tcx} 214l10 -9", 0.7, op=0.6)
-    pen.p(d, 0.7, op=0.65, fill=PAPER)
-    pen.shade(d, "ch3")
-    for k in range(5):                                       # reflection on the glass
-        xx = wx0 + 12 + k * 7
-        pen.p(f"M{xx} {top + 10 + k * 4}l18 -22", 0.6, op=0.35)
-    pen.p(f"M{cx} {top - rr}V{base}M{wx0} 212H{wx1}", 1.4)
-    # the sill and a monstera on it
-    pen.solid(rect(wx0 - 16, base + 8, wx1 + 16, base + 16), 1.1)
-    px = wx0 + 30
-    for ang, ln in ((-2.4, 34), (-1.8, 44), (-1.2, 40), (-0.7, 30)):
-        ex, ey = px + ln * math.cos(ang), base - 14 + ln * math.sin(ang)
-        pen.p(f"M{px} {base - 14}Q{px + (ex - px) * 0.3:.1f} {ey + 10:.1f} {ex:.1f} {ey:.1f}", 0.7)
-        lf, vn = leaf(ex, ey, ang, 1.6)
-        pen.solid(lf, 0.8)
-        pen.p(vn, 0.5, op=0.6)
-    pen.solid(f"M{px - 14} {base - 14}H{px + 14}L{px + 11} {base + 8}H{px - 11}Z", 1.0)
-    pen.p(f"M{px - 13} {base - 9}H{px + 13}", 0.5, op=0.6)
-
-    # ---------- the shelf ----------
-    sy = 176
-    for bx in (560, 996):
-        pen.solid(f"M{bx - 3} {sy + 6}H{bx + 3}V{sy + 12}Q{bx + 3} {sy + 30} {bx - 3} {sy + 32}Z", 0.9)
-    pen.solid(rect(548, sy, 1012, sy + 6), 1.1)
-    pen.p(f"M552 {sy + 3}H1008", 0.4, op=0.4)
-    for jx in (566, 600, 634):                                # three jars of beans
-        pen.solid(rrect(jx, sy - 42, jx + 26, sy, 4), 1.0)
-        pen.solid(rect(jx + 2, sy - 49, jx + 24, sy - 42), 0.9)
-        pen.p(f"M{jx + 4} {sy - 32}h18v10h-18z", 0.6)
-        for k in range(15):
-            bx_, by_ = jx + 5 + (k % 5) * 4 + (k // 5 % 2) * 2, sy - 4 - (k // 5) * 3.6
-            pen.p(ell(bx_, by_, 1.6, 1.1), 0.5)
-        pen.p(f"M{jx + 5} {sy - 39}v5", 0.6, op=0.5)
-    bx_ = 684                                                 # a run of books, one leaning
-    for bw, bh, sh in ((13, 52, ""), (10, 44, "ch1"), (15, 58, ""), (11, 47, "ch3"), (14, 40, ""), (9, 54, "ch1"), (13, 46, ""), (12, 50, "ch2")):
-        pen.solid(rect(bx_, sy - bh, bx_ + bw, sy), 0.9)
-        if sh:
-            pen.shade(rect(bx_, sy - bh, bx_ + bw, sy), sh)
-        pen.p(f"M{bx_ + 1} {sy - bh + 6}H{bx_ + bw - 1}M{bx_ + 1} {sy - bh + 9}H{bx_ + bw - 1}M{bx_ + 1} {sy - 7}H{bx_ + bw - 1}", 0.5, op=0.7)
-        bx_ += bw + 1.5
-    pen.solid(f"M{bx_ + 2} {sy}L{bx_ + 30} {sy - 46}L{bx_ + 41} {sy - 40}L{bx_ + 14} {sy}Z", 0.9)
-    pen.p(f"M{bx_ + 8} {sy - 3}L{bx_ + 34} {sy - 44}", 0.5, op=0.6)
-    for mx in (874, 906):                                     # two mugs
-        pen.solid(rrect(mx, sy - 24, mx + 22, sy, 3), 1.0)
-        pen.p(f"M{mx + 22} {sy - 19}c8 0 8 12 0 12", 1.0)
-    px = 958                                                  # pothos, trailing over the edge
-    pen.p(f"M{px - 4} {sy - 2}C{px - 22} {sy + 16} {px - 2} {sy + 40} {px - 14} {sy + 62}S{px - 6} {sy + 86} {px - 12} {sy + 96}", 0.7)
-    pen.p(f"M{px + 4} {sy - 2}C{px + 20} {sy + 18} {px + 10} {sy + 40} {px + 16} {sy + 60}", 0.7)
-    for vx, vy, a in ((px - 12, sy + 14, 2.4), (px - 9, sy + 34, 0.5), (px - 12, sy + 58, 2.6), (px - 9, sy + 78, 0.4), (px - 12, sy + 96, 1.9), (px + 13, sy + 18, 0.5), (px + 13, sy + 40, 2.5), (px + 16, sy + 60, 1.4)):
-        lf, vn = leaf(vx, vy, a, 1.1)
-        pen.solid(lf, 0.8)
-        pen.p(vn, 0.45, op=0.6)
-    for a in (-2.2, -1.6, -1.0):
-        lf, vn = leaf(px + 1, sy - 30, a, 1.25)
-        pen.solid(lf, 0.8)
-        pen.p(vn, 0.45, op=0.6)
-    pen.solid(f"M{px - 14} {sy - 30}H{px + 16}L{px + 12} {sy}H{px - 10}Z", 1.0)
-    pen.shade(f"M{px - 14} {sy - 30}H{px + 16}L{px + 15} {sy - 24}H{px - 13}Z", "ch2")
-
-    # ---------- on the counter: grinder, machine, pastry dome, a cup ----------
-    gx = 548
-    pen.solid(f"M{gx - 6} 202H{gx + 34}L{gx + 24} 234H{gx + 4}Z", 1.0)
-    for k in range(10):
-        pen.p(ell(gx + 6 + (k % 5) * 4.5, 226 - (k // 5) * 4, 1.8, 1.2), 0.5)
-    pen.solid(rrect(gx, 234, gx + 28, 300, 3), 1.1)
-    pen.p(ell(gx + 14, 250, 5, 5), 0.8)
-    pen.p(f"M{gx + 14} 250l3 -3", 0.8)
-    pen.p(f"M{gx + 9} 266h10v12h-10z", 0.8)
-    pen.p(f"M{gx + 6} 292H{gx + 22}", 0.6, op=0.6)
-    mx0, mx1, my0 = 592, 768, 214                             # the espresso machine
-    for cxp in range(612, 760, 30):
-        pen.solid(f"M{cxp - 9} {my0 - 16}H{cxp + 9}L{cxp + 7} {my0 - 2}H{cxp - 7}Z", 0.9)
-        pen.p(f"M{cxp + 8} {my0 - 12}c5 0 5 7 0 7", 0.8)
-    pen.p(f"M{mx0 + 4} {my0 - 2}H{mx1 - 4}", 1.0)
-    pen.solid(rrect(mx0, my0, mx1, 300, 9), 1.3)
-    pen.shade(rect(mx0 + 8, my0 + 9, mx1 - 8, my0 + 14), "ch2")
-    pen.p(rect(mx0 + 8, my0 + 9, mx1 - 8, my0 + 14), 0.6)
-    gcx, gcy = (mx0 + mx1) / 2, 247
-    pen.solid(ell(gcx, gcy, 17, 17), 1.1)
-    pen.p(ell(gcx, gcy, 13, 13), 0.5, op=0.6)
+    # ---------- the back wall: its face, its cut top and end ----------
+    T = 0.14
+    s.face([P(0, 0, 0), P(L, 0, 0), P(L, HW, 0), P(0, HW, 0)], "ink")
+    s.face([P(0, HW, -T), P(L, HW, -T), P(L, HW, 0), P(0, HW, 0)], "ink", "hc")
+    s.face([P(0, 0, -T), P(0, 0, 0), P(0, HW, 0), P(0, HW, -T)], "ink", "hc")
+    # a band of tile behind the counter
     for k in range(9):
-        a = math.pi * (-0.2 + 1.4 * k / 8)
-        pen.p(f"M{gcx + 9.5 * math.cos(a):.1f} {gcy - 9.5 * math.sin(a):.1f}L{gcx + 12.5 * math.cos(a):.1f} {gcy - 12.5 * math.sin(a):.1f}", 0.6)
-    pen.p(f"M{gcx} {gcy}L{gcx + 6} {gcy - 7}", 1.0)
-    pen.p(ell(gcx, gcy, 1.5, 1.5), 1.0, fill=INK)
-    for hx in (630, 730):
-        pen.p(f"M{hx - 22} 236h44v12h-44z", 0.6, op=0.5)
-        pen.p(ell(hx, 242, 3, 3), 0.7)
-        pen.solid(f"M{hx - 14} 258H{hx + 14}L{hx + 11} 268H{hx - 11}Z", 1.0)
-        pen.solid(rrect(hx - 12, 268, hx + 12, 275, 2), 1.0)
-        dn = -1 if hx < 680 else 1
-        pen.solid(f"M{hx + dn * 12} 269L{hx + dn * 40} 273L{hx + dn * 40} 277L{hx + dn * 12} 275Z", 0.9)
-        pen.p(f"M{hx - 2} 276v7M{hx + 2} 276v7", 0.5, op=0.7)
-        pen.solid(f"M{hx - 9} 284H{hx + 9}L{hx + 7} 296H{hx - 7}Z", 1.0)
-    pen.solid(rect(mx0 + 10, 296, mx1 - 10, 300), 0.9)
-    for x in range(mx0 + 16, mx1 - 10, 6):
-        pen.p(f"M{x} 296.6V299.4", 0.4, op=0.6)
-    pen.p(f"M{mx1 - 2} 232c14 4 18 20 12 44l-2 6", 1.2)
-    dcx = 888                                                 # the pastry dome on its stand
-    pen.solid(f"M{dcx - 6} 300H{dcx + 6}L{dcx + 3} 292H{dcx - 3}Z", 0.9)
-    pen.solid(ell(dcx, 290, 60, 5), 1.0)
-    for kx, ky, s in ((dcx - 30, 280, 1), (dcx + 2, 276, 1.1), (dcx + 30, 281, 0.95)):
-        pen.solid(f"M{kx - 16 * s:.1f} {ky + 6}Q{kx - 10 * s:.1f} {ky - 10 * s:.1f} {kx} {ky - 8 * s:.1f}Q{kx + 10 * s:.1f} {ky - 10 * s:.1f} {kx + 16 * s:.1f} {ky + 6}Q{kx} {ky + 2} {kx - 16 * s:.1f} {ky + 6}Z", 0.9)
-        for t in (-0.45, 0, 0.45):
-            pen.p(f"M{kx + t * 16 * s:.1f} {ky - 6 * s + abs(t) * 6:.1f}Q{kx + t * 18 * s:.1f} {ky} {kx + t * 16 * s:.1f} {ky + 4}", 0.5, op=0.7)
-    pen.p(f"M{dcx - 54} 289C{dcx - 56} 230 {dcx - 30} 210 {dcx} 210C{dcx + 30} 210 {dcx + 56} 230 {dcx + 54} 289", 1.1)
-    pen.p(f"M{dcx - 40} 262C{dcx - 40} 240 {dcx - 28} 226 {dcx - 12} 222", 0.7, op=0.45)
-    pen.solid(ell(dcx, 205, 6, 5), 1.0)
-    ccx = 990                                                 # a cup and saucer
-    pen.solid(ell(ccx, 298, 24, 3.5), 0.9)
-    pen.solid(f"M{ccx - 15} 274H{ccx + 15}Q{ccx + 14} 296 {ccx} 296Q{ccx - 14} 296 {ccx - 15} 274Z", 1.0)
-    pen.p(f"M{ccx + 14} 278c9 0 9 10 0 11", 1.0)
-    pen.p(ell(ccx, 274, 15, 2.2), 0.8)
+        y = 1.08 + k * 0.07
+        s.line(P(0.45, y, 0), P(3.75, y, 0), "faint", 0.5)
+        off = 0.0 if k % 2 else 0.1
+        x = 0.45 + off
+        while x < 3.75:
+            if k < 8:
+                s.line(P(x, y, 0), P(x, y + 0.07, 0), "faint", 0.4)
+            x += 0.2
+    # the arched window, its glazing bars, the street in it
+    wx0, wx1, wy0, wy1 = 4.2, 5.2, 0.85, 1.75
+    wr = (wx1 - wx0) / 2
+    arch = lambda r_, y_: [P(wx0 + wr - r_ * math.cos(math.pi * i / 40), y_ + r_ * math.sin(math.pi * i / 40), 0) for i in range(41)]
+    outer = [P(wx0 - 0.08, wy0 - 0.04, 0)] + arch(wr + 0.08, wy1) + [P(wx1 + 0.08, wy0 - 0.04, 0)]
+    s.path(fmt(outer), "ink")
+    glass = [P(wx0, wy0, 0)] + arch(wr, wy1) + [P(wx1, wy0, 0)]
+    s.path(fmt(glass), "ink")
+    s.line(P(wx0 + wr, wy0, 0), P(wx0 + wr, wy1 + wr, 0), "ink")
+    s.line(P(wx0, wy0 + 0.5, 0), P(wx1, wy0 + 0.5, 0), "ink")
+    for k in range(5):          # light across the glass
+        a = P(wx0 + 0.12 + k * 0.07, wy1 + 0.05 - k * 0.05, 0)
+        s.line(a, (a[0] + 16, a[1] - 18), "faint", 0.6)
+    s.path(fmt([P(wx0 + 0.05, wy0 + 0.2, 0), P(wx0 + 0.25, wy0 + 0.2, 0), P(wx0 + 0.25, wy0 + 0.38, 0), P(wx0 + 0.36, wy0 + 0.46, 0), P(wx0 + 0.47, wy0 + 0.38, 0), P(wx0 + 0.47, wy0 + 0.2, 0)], False), "faint", op=0.7)
+    s.box(wx0 - 0.12, wx1 + 0.12, wy0 - 0.06, wy0, 0, 0.14)                                   # the sill
 
-    # ---------- the counter and its stools ----------
-    cx0, cx1 = 520, 1256
-    pen.solid(rect(cx0, 300, cx1, 312), 1.3)
-    pen.p(f"M{cx0 + 2} 304H{cx1 - 2}", 0.5, op=0.45)
-    pen.solid(rect(cx0 + 8, 312, cx1 - 8, FLOOR), 1.1)
-    pen.shade(rect(cx0 + 8, 312, cx1 - 8, 320), "ch2")
-    for x in range(cx0 + 20, cx1 - 8, 12):
-        pen.p(f"M{x} 320V{FLOOR - 12}", 0.5, op=0.45)
-    pen.p(f"M{cx0 + 8} {FLOOR - 12}H{cx1 - 8}", 0.8)
-    for sx in (640, 800, 960, 1120):
-        pen.p(f"M{sx - 22} 344L{sx - 30} {FLOOR}M{sx + 22} 344L{sx + 30} {FLOOR}M{sx - 8} 346L{sx - 11} {FLOOR}M{sx + 8} 346L{sx + 11} {FLOOR}", 1.0)
-        pen.p(ell(sx, 384, 26, 4), 0.8)
-        side = f"M{sx - 32} 336V342A32 6 0 0 0 {sx + 32} 342V336Z"
-        pen.solid(side, 1.0)
-        pen.shade(side, "ch1")
-        pen.solid(ell(sx, 336, 32, 6), 1.1)
+    # ---------- the shelf: jars of beans, a run of books, cups ----------
+    sy = 1.86
+    for bx in (0.75, 3.35):
+        s.face([P(bx, sy, 0.02), P(bx, sy, 0.24), P(bx, sy - 0.2, 0.02)], "soft")
+    s.box(0.6, 3.5, sy, sy + 0.04, 0, 0.26)
+    for k, x in enumerate((0.74, 0.93)):
+        s.drum(x, 0.12, sy + 0.04, sy + 0.3, 0.075)
+        s.drum(x, 0.12, sy + 0.3, sy + 0.34, 0.08)
+        s.line(P(x - 0.075, sy + 0.12, 0.12 + 0.03), P(x + 0.05, sy + 0.12, 0.12 + 0.07), "faint", 0.6)
+    bx = 1.5
+    books = ((0.06, 0.3, None), (0.045, 0.25, "hd"), (0.07, 0.34, None), (0.05, 0.27, None), (0.055, 0.23, "hl"), (0.045, 0.31, None), (0.065, 0.28, "hd"), (0.05, 0.25, None))
+    shelf_books = []
+    for bw, bh, ht in books:
+        s.box(bx, bx + bw, sy + 0.04, sy + 0.04 + bh, 0.04, 0.22, hatch={"front": ht} if ht else None,
+              front_kids=lambda sh, bx=bx, bw=bw, bh=bh: [sh.line(P(bx + 0.006, sy + 0.04 + bh - t, 0.22), P(bx + bw - 0.006, sy + 0.04 + bh - t, 0.22), "faint") for t in (0.04, 0.055)])
+        shelf_books.append(bx)
+        bx += bw + 0.01
+    books_x = (1.5, bx - 0.01)
+    # one leaning on the run
+    s.face([P(bx + 0.02, sy + 0.04, 0.22), P(bx + 0.07, sy + 0.04, 0.22), P(bx + 0.25, sy + 0.32, 0.22), P(bx + 0.2, sy + 0.35, 0.22)], "ink")
+    for x in (2.76, 2.96):
+        s.drum(x, 0.13, sy + 0.04, sy + 0.17, 0.06)
+        h0, h1 = P(x + 0.06, sy + 0.14, 0.13), P(x + 0.06, sy + 0.07, 0.13)
+        s.path(f"M{h0[0]:.1f} {h0[1]:.1f}c7 0 7 {h1[1] - h0[1]:.1f} 0 {h1[1] - h0[1]:.1f}", "ink")
+    # a pot with a trailing plant, drawn the way an architect draws foliage
+    s.drum(3.08, 0.12, sy + 0.04, sy + 0.22, 0.08, 0.1)
+    def foliage(cx, cy, rx, ry, k=13, seed=0):
+        pts = []
+        for i in range(k + 1):
+            t = 2 * math.pi * i / k
+            pts.append((cx + rx * math.cos(t), cy + ry * math.sin(t)))
+        d = f"M{pts[0][0]:.1f} {pts[0][1]:.1f}" + "".join(f"A{rx * 0.36:.1f} {ry * 0.36:.1f} 0 0 1 {x:.1f} {y:.1f}" for x, y in pts[1:])
+        s.out.append(f'<path d="{d}Z" fill="{FACE}"/>')
+        s.path(d + "Z", "soft")
+        for i in range(k // 2):
+            t = 2 * math.pi * (i * 2 + 0.5) / k
+            s.line((cx, cy), (cx + rx * 0.7 * math.cos(t), cy + ry * 0.7 * math.sin(t)), "faint", 0.5)
+    pc = P(3.08, sy + 0.3, 0.12)
+    foliage(pc[0], pc[1], 18, 12)
 
-    # ---------- the menu board, and the table for two under it ----------
-    pen.p(f"M{x0 + 30} 12H{x1 - 30}", 1.2)
-    pen.p(f"M{x0 + 60} 12L{x0 + 60} {y0 - 8}M{x1 - 60} 12L{x1 - 60} {y0 - 8}", 0.6, op=0.7)
-    frame = rrect(x0 - 12, y0 - 12, x1 + 12, y1 + 12, 4)
-    pen.solid(frame, 1.3)
-    pen.shade(frame + rect(x0, y0, x1, y1), "ch1")
-    pen.solid(rect(x0, y0, x1, y1), 1.0)
-    pen.p(rect(x0 + 6, y0 + 6, x1 - 6, y1 - 6), 0.5, op=0.35)
-    for hx in (x0 + 60, x1 - 60):
-        pen.p(ell(hx, y0 - 6, 2.6, 2.6), 0.8, fill=PAPER)
+    # ---------- behind the counter, on its top: grinder, machine, stand, cup ----------
+    CT = 1.0                       # the counter top's height
+    cz0, cz1 = 0.2, 0.82
+    # the counter's top first only where things stand on it — the body comes after, in front
+    s.box(0.42, 3.78, CT - 0.05, CT, cz0 - 0.06, cz1 + 0.06, "ink")
+    # grinder: a body, a hopper of beans
+    s.box(0.62, 0.84, CT, CT + 0.34, 0.32, 0.5, front_kids=lambda sh: (sh.path(fmt(sh.ring(0, 0, 0, 0)[:1], False)), None))
+    s.drum(0.73, 0.41, CT + 0.34, CT + 0.6, 0.06, 0.12, hatch=None)
+    for k in range(7):
+        a = P(0.69 + (k % 4) * 0.03, CT + 0.5 + (k // 4) * 0.04, 0.45)
+        s.out.append(f'<ellipse cx="{a[0]:.1f}" cy="{a[1]:.1f}" rx="2" ry="1.3" fill="none" stroke="{INK}" stroke-width="0.4"/>')
+    s.line(P(0.68, CT + 0.12, 0.5), P(0.78, CT + 0.12, 0.5), "soft")
+    # the espresso machine
+    mx0, mx1, mz0, mz1, mh = 1.05, 1.95, 0.3, 0.66, 0.46
+    for k in range(4):
+        s.drum(1.18 + k * 0.2, 0.45, CT + mh, CT + mh + 0.07, 0.045, 0.055)
+    def machine_front(sh):
+        z = mz1
+        g = P((mx0 + mx1) / 2, CT + 0.32, z)
+        # the gauge, a circle on the front face, its ticks and needle
+        ring = [P((mx0 + mx1) / 2 + 0.06 * math.cos(t), CT + 0.32 + 0.06 * math.sin(t), z) for t in (2 * math.pi * i / 40 for i in range(40))]
+        sh.path(fmt(ring), "ink")
+        for i in range(9):
+            t = math.pi * (-0.2 + 1.4 * i / 8)
+            a = P((mx0 + mx1) / 2 + 0.045 * math.cos(t), CT + 0.32 + 0.045 * math.sin(t), z)
+            b = P((mx0 + mx1) / 2 + 0.056 * math.cos(t), CT + 0.32 + 0.056 * math.sin(t), z)
+            sh.line(a, b, "faint")
+        sh.line(g, P((mx0 + mx1) / 2 + 0.03, CT + 0.35, z), "soft")
+        sh.line(P(mx0 + 0.05, CT + 0.42, z), P(mx1 - 0.05, CT + 0.42, z), "faint")
+        sh.line(P(mx0 + 0.05, CT + 0.41, z), P(mx1 - 0.05, CT + 0.41, z), "faint")
+        for hx in (mx0 + 0.2, mx1 - 0.2):
+            sh.path(fmt([P(hx - 0.1, CT + 0.27, z), P(hx + 0.1, CT + 0.27, z), P(hx + 0.1, CT + 0.37, z), P(hx - 0.1, CT + 0.37, z)]), "faint")
+    s.box(mx0, mx1, CT, CT + mh, mz0, mz1, "ink", front_kids=machine_front)
+    for hx in (mx0 + 0.2, mx1 - 0.2):
+        s.drum(hx, mz1 + 0.06, CT + 0.17, CT + 0.24, 0.05, 0.06)                         # group head
+        s.drum(hx, mz1 + 0.06, CT + 0.13, CT + 0.17, 0.055)                              # basket
+        side = -1 if hx < 1.5 else 1
+        s.box(min(hx + side * 0.05, hx + side * 0.24), max(hx + side * 0.05, hx + side * 0.24), CT + 0.135, CT + 0.155, mz1 + 0.05, mz1 + 0.07, "soft")
+        s.line(P(hx - 0.01, CT + 0.13, mz1 + 0.06), P(hx - 0.01, CT + 0.08, mz1 + 0.06), "faint")
+        s.line(P(hx + 0.01, CT + 0.13, mz1 + 0.06), P(hx + 0.01, CT + 0.08, mz1 + 0.06), "faint")
+        s.drum(hx, mz1 + 0.06, CT + 0.005, CT + 0.08, 0.04, 0.045)                       # the cup under it
+    s.box(mx0 + 0.04, mx1 - 0.04, CT, CT + 0.03, mz1, mz1 + 0.14, "soft")                  # drip tray
+    wand = [P(mx1 + 0.02, CT + 0.36, 0.55), P(mx1 + 0.1, CT + 0.3, 0.58), P(mx1 + 0.12, CT + 0.12, 0.6)]
+    s.path(fmt(wand, False), "ink")
+    # the pastry stand under its cloche
+    sx_, sz_ = 2.45, 0.5
+    s.drum(sx_, sz_, CT, CT + 0.14, 0.025)
+    s.drum(sx_, sz_, CT + 0.14, CT + 0.155, 0.22)
+    s.drum(sx_, sz_, CT + 0.155, CT + 0.26, 0.15, hatch="hl")
+    cake_top = s.ring(sx_, CT + 0.26, sz_, 0.15)
+    for t in (0.6, 1.4, 2.4):
+        s.line(P(sx_, CT + 0.26, sz_), P(sx_ + 0.15 * math.cos(t), CT + 0.26, sz_ + 0.15 * math.sin(t)), "faint")
+    dome = [P(sx_ - 0.2, CT + 0.155, sz_)] + [P(sx_ - 0.2 * math.cos(math.pi * i / 30), CT + 0.155 + 0.32 * math.sin(math.pi * i / 30), sz_) for i in range(31)]
+    s.path(fmt(dome, False), "soft")
+    s.path(fmt([P(sx_ - 0.14 * math.cos(math.pi * i / 30), CT + 0.2 + 0.22 * math.sin(math.pi * i / 30), sz_) for i in range(4, 12)], False), "faint", op=0.7)
+    s.drum(sx_, sz_, CT + 0.475, CT + 0.51, 0.025)
+    # a cup on its saucer
+    s.drum(3.2, 0.62, CT, CT + 0.012, 0.11)
+    s.drum(3.2, 0.62, CT + 0.012, CT + 0.11, 0.055, 0.065)
+    h0, h1 = P(3.27, CT + 0.095, 0.62), P(3.27, CT + 0.04, 0.62)
+    s.path(f"M{h0[0]:.1f} {h0[1]:.1f}c8 0 8 {h1[1] - h0[1]:.1f} 0 {h1[1] - h0[1]:.1f}", "ink")
+    steam = [P(3.2, CT + 0.14, 0.62)]
 
-    tx, ty = (x0 + x1) / 2, 352
-    for side in (-1, 1):                                      # bentwood chairs
-        c = tx + side * 150
-        pen.p(f"M{c - 22} 354L{c - 28} {FLOOR}M{c + 22} 354L{c + 28} {FLOOR}M{c - 6} 356L{c - 8} {FLOOR}M{c + 6} 356L{c + 8} {FLOOR}", 1.0)
-        pen.p(ell(c, 386, 24, 4), 0.8)
-        pen.p(f"M{c - 26} 350C{c - 30} 296 {c + 30} 296 {c + 26} 350", 1.2)
-        pen.p(f"M{c - 20} 350C{c - 22} 306 {c + 22} 306 {c + 20} 350", 0.6, op=0.7)
-        pen.solid(ell(c, 350, 30, 6), 1.1)
-    pen.p(f"M{tx - 3} {ty + 8}V{FLOOR - 4}M{tx + 3} {ty + 8}V{FLOOR - 4}", 1.0)
-    pen.solid(f"M{tx - 34} {FLOOR}Q{tx} {FLOOR - 10} {tx + 34} {FLOOR}Z", 1.0)
-    pen.solid(f"M{tx - 92} {ty}V{ty + 4}A92 7 0 0 0 {tx + 92} {ty + 4}V{ty}Z", 1.0)
-    pen.solid(ell(tx, ty, 92, 7), 1.2)
-    for k, (bw, sh) in enumerate(((62, ""), (54, "ch1"), (58, ""))):
-        yy = ty - 2 - (k + 1) * 9
-        pen.solid(rect(tx - 76, yy, tx - 76 + bw, yy + 9), 0.9)
-        if sh:
-            pen.shade(rect(tx - 76, yy, tx - 76 + bw, yy + 9), sh)
-        pen.p(f"M{tx - 76 + bw - 4} {yy + 2}V{yy + 7}", 0.5, op=0.6)
-    pen.solid(ell(tx + 40, ty - 2, 18, 2.6), 0.9)
-    pen.solid(f"M{tx + 29} {ty - 24}H{tx + 51}Q{tx + 50} {ty - 4} {tx + 40} {ty - 4}Q{tx + 30} {ty - 4} {tx + 29} {ty - 24}Z", 1.0)
-    pen.p(f"M{tx + 50} {ty - 20}c8 0 8 9 0 10", 0.9)
-    pen.p(ell(tx + 40, ty - 24, 11, 1.8), 0.7)
+    # ---------- the counter's body, slatted, its top's front edge ----------
+    def slats(sh):
+        x = 0.5
+        while x < 3.7:
+            sh.line(P(x, 0.1, cz1), P(x, CT - 0.09, cz1), "faint", 0.7)
+            x += 0.08
+        sh.line(P(0.42, 0.1, cz1), P(3.78, 0.1, cz1), "soft")
+    s.box(0.45, 3.75, 0.0, CT - 0.05, cz0, cz1, "ink", top=False, front_kids=slats)
+    s.box(0.42, 3.78, CT - 0.05, CT, cz1, cz1 + 0.06, "ink", top=False)
+    s.face([P(0.42, CT - 0.05, cz0 - 0.06), P(0.42, CT - 0.05, cz1 + 0.06), P(0.42, CT, cz1 + 0.06), P(0.42, CT, cz0 - 0.06)], "ink", "hc")
 
-    # ---------- a fiddle-leaf fig in the corner ----------
-    fx = 484
-    pen.p(f"M{fx} {FLOOR - 40}C{fx - 4} 340 {fx + 6} 310 {fx} 270", 1.0)
-    pen.p(f"M{fx + 1} 330C{fx + 12} 320 {fx + 18} 312 {fx + 20} 302M{fx - 1} 308C{fx - 12} 300 {fx - 16} 292 {fx - 18} 284", 0.8)
-    for lx_, ly_, a, sc in ((fx, 270, -1.57, 2.3), (fx + 1, 284, -0.6, 2.2), (fx - 1, 292, -2.5, 2.2), (fx + 20, 302, -0.9, 2.0),
-                            (fx - 18, 284, -2.3, 2.0), (fx + 1, 318, 0.1, 2.1), (fx - 1, 330, 3.0, 2.0), (fx, 350, -0.3, 1.8), (fx, 360, 3.4, 1.8)):
-        lf, vn = leaf(lx_, ly_, a, sc)
-        pen.solid(lf, 0.9)
-        pen.p(vn, 0.5, op=0.6)
-    pot = f"M{fx - 20} {FLOOR - 40}H{fx + 20}L{fx + 15} {FLOOR}H{fx - 15}Z"
-    pen.solid(pot, 1.1)
-    pen.shade(f"M{fx - 20} {FLOOR - 40}H{fx + 20}L{fx + 19} {FLOOR - 33}H{fx - 19}Z", "ch2")
-    pen.p(f"M{fx - 18} {FLOOR - 26}H{fx + 18}", 0.5, op=0.5)
+    # ---------- the stools along the front ----------
+    stools = (1.15, 1.95, 2.75)
+    for x in stools:
+        z = 1.22
+        s.drum(x, z, 0, 0.02, 0.2)
+        s.drum(x, z, 0.02, 0.74, 0.025)
+        s.disc(x, z, 0.26, 0.15, "soft", fill=False)
+        s.drum(x, z, 0.74, 0.8, 0.2, w="ink")
+        s.centre(P(x, -0.02, z), P(x, 0.95, z))
 
-    # ---------- the lamps, over everything ----------
-    for lx in LAMPS:
-        pen.p(f"M{lx} 0V66", 0.8)
-        for k in range(-3, 4):
-            a = math.pi / 2 + k * 0.24
-            pen.p(f"M{lx + 18 * math.cos(a):.1f} {118 + 10 * math.sin(a):.1f}L{lx + 46 * math.cos(a):.1f} {118 + 36 * math.sin(a):.1f}", 0.6, op=0.3, extra=' stroke-dasharray="2 3"')
-        pen.solid(f"M{lx - 4} 64h8v9h-8z", 0.9)
-        pen.solid(f"M{lx - 36} 106C{lx - 36} 84 {lx - 20} 72 {lx} 72C{lx + 20} 72 {lx + 36} 84 {lx + 36} 106Z", 1.2)
-        pen.p(f"M{lx - 26} 96C{lx - 24} 86 {lx - 14} 80 {lx - 6} 79", 0.6, op=0.5)
-        pen.solid(ell(lx, 106, 36, 4.5), 1.0)
-        pen.shade(ell(lx, 106, 36, 4.5), "ch2")
-        pen.solid(ell(lx, 113, 6, 6), 0.9)
+    # ---------- a table for two at the window, a plant in the corner ----------
+    tx, tz = 4.62, 1.05
+    for cx_ in (tx - 0.42, tx + 0.42):                     # two chairs, side on
+        cz_ = tz + 0.05
+        for dx in (-0.14, 0.14):
+            s.line(P(cx_ + dx, 0, cz_ + 0.14), P(cx_ + dx, 0.46, cz_ + 0.14), "soft")
+            s.line(P(cx_ + dx, 0, cz_ - 0.14), P(cx_ + dx, 0.46, cz_ - 0.14), "soft")
+        s.box(cx_ - 0.17, cx_ + 0.17, 0.46, 0.5, cz_ - 0.17, cz_ + 0.17, "ink")
+        bxx = cx_ + (0.15 if cx_ > tx else -0.15)
+        s.box(bxx - 0.02, bxx + 0.02, 0.5, 0.92, cz_ - 0.16, cz_ + 0.16, "ink")
+        s.line(P(bxx, 0.62, cz_ - 0.16), P(bxx, 0.62, cz_ + 0.16), "faint")
+        s.line(P(bxx, 0.78, cz_ - 0.16), P(bxx, 0.78, cz_ + 0.16), "faint")
+    s.drum(tx, tz, 0, 0.02, 0.22)
+    s.drum(tx, tz, 0.02, 0.72, 0.03)
+    s.drum(tx, tz, 0.72, 0.76, 0.36)
+    for k, (bw, ht) in enumerate(((0.26, None), (0.22, "hd"), (0.24, None))):      # a stack of books on it
+        y = 0.76 + k * 0.035
+        s.box(tx - 0.2, tx - 0.2 + bw, y, y + 0.035, tz - 0.12, tz + 0.06, "soft", hatch={"front": ht} if ht else None)
+    s.drum(tx + 0.18, tz + 0.05, 0.76, 0.86, 0.045, 0.055)
+    s.centre(P(tx, -0.02, tz), P(tx, 0.95, tz))
+    steam.append(P(tx + 0.18, 0.89, tz + 0.05))
+    # the fig in the corner
+    s.drum(5.42, 0.32, 0, 0.36, 0.11, 0.14)
+    s.line(P(5.42, 0.36, 0.32), P(5.42, 1.0, 0.32), "soft")
+    for (fx, fy, r) in ((5.42, 1.4, 22), (5.3, 1.15, 18), (5.52, 1.2, 17), (5.4, 0.92, 15)):
+        c = P(fx, fy, 0.32)
+        foliage(c[0], c[1], r, r * 0.8, k=11)
 
-    # ---------- the floor ----------
-    pen.p(f"M20 {FLOOR}H{W - 20}", 1.2)
-    for x in range(60, W - 20, 46):
-        pen.p(f"M{x} {FLOOR}L{x - 26} {H - 8}", 0.5, op=0.3)
-    return defs() + "".join(pen.out)
+    # ---------- the lamps over the counter ----------
+    lamps = (1.52, 2.62, 3.78)
+    for x in lamps:
+        z = 0.52
+        s.drum(x, z, 2.2, 2.24, 0.03)
+        s.drum(x, z, 2.06, 2.2, 0.16, 0.05, w="ink", cap=True)
+        bulb = P(x, 2.04, z)
+        s.out.append(f'<circle cx="{bulb[0]:.1f}" cy="{bulb[1]:.1f}" r="4.5" fill="{FACE}" stroke="{INK}" stroke-width="{LW["soft"]}"/>')
+        s.centre(P(x, 1.96, z), P(x, 2.5, z))
+        s.line(P(x, 2.24, z), (P(x, 2.24, z)[0], -2), "faint", 0.7)
+        for k in range(-2, 3):                       # the throw of light, as a drafter shows a lamp's beam
+            a = P(x + k * 0.06, 2.0, z)
+            b = P(x + k * 0.2, 1.58, z)
+            s.line(a, b, "faint", 0.45, "2 3")
+
+    # ---------- the one dimension, and the named parts ----------
+    # the run of books on the shelf is dimensioned as what it is: the essays
+    y_dim = sy + 0.62
+    a, b = P(books_x[0], y_dim, 0.13), P(books_x[1], y_dim, 0.13)
+    s.line(P(books_x[0], sy + 0.36, 0.13), (a[0], a[1] - 4), "faint")
+    s.line(P(books_x[1], sy + 0.36, 0.13), (b[0], b[1] - 4), "faint")
+    s.line(a, b, "faint")
+    ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    for p_, sgn in ((a, 1), (b, -1)):
+        c, si = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        tip = p_
+        l1 = (p_[0] + sgn * 6 * c - 2 * si, p_[1] + sgn * 6 * si + 2 * c)
+        l2 = (p_[0] + sgn * 6 * c + 2 * si, p_[1] + sgn * 6 * si - 2 * c)
+        s.out.append(f'<path d="{fmt([tip, l1, l2])}" fill="{INK}"/>')
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    word = f"{n_posts} essay" + ("s" if n_posts != 1 else "")
+    s.out.append(f'<text x="{mid[0]:.1f}" y="{mid[1] - 5:.1f}" text-anchor="middle" transform="rotate({ang:.1f} {mid[0]:.1f} {mid[1]:.1f})" class="dm">{word}</text>')
+
+    # the named parts, their labels kept clear of the drawing
+    m = P(1.5, CT + 0.3, mz1)
+    s.callout(m, (OX - 40, m[1] + 20), "espresso, 2 group", "end")
+    g = P(0.73, CT + 0.52, 0.41)
+    s.callout(g, (OX - 40, g[1] - 14), "grinder", "end")
+    oc = P(0.45, 0.5, cz1)
+    s.callout(oc, (OX - 40, oc[1] + 30), "oak counter", "end")
+    ws = P(4.5, wy1 + 0.36, 0)
+    s.callout(ws, (ws[0] - 30, 52), "window seat", "end")
+    return defs() + "".join(s.out), steam

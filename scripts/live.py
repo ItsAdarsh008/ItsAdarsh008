@@ -180,35 +180,44 @@ def fetch_writing():
 
 
 def writing_svg(posts):
-    """The writing as a cafe in dots: the posts chalked on the board as the menu,
-    the counter, the machine and the window around it. Steam rises from the cups."""
+    """The writing beside a cafe drawn as a blueprint: the posts in a schedule on
+    the left, the counter, its shelf and the window seat on the right."""
     import cafe
-    n = min(len(posts), 5)
+    n = min(len(posts), 6)
     W, H = cafe.W, cafe.H
-    out = [paper(W, H), cafe.scene(n)]
-    oy = 0
-    # steam off the cups: dashed strokes whose dashes drift upward
-    for sx, sy in cafe.STEAM:
-        for k, dx in enumerate((-5, 5)):
-            x, y = sx + dx, sy
-            out.append(f'<path d="M{x} {y}c-6 -10 6 -16 0 -26s6 -16 0 -26" stroke="{DECK_INK}" stroke-opacity="0.5" stroke-width="0.8" stroke-linecap="round" stroke-dasharray="4 5" fill="none">'
-                       f'<animate attributeName="stroke-dashoffset" values="0;18" dur="{1.8 + k * 0.5}s" repeatCount="indefinite"/></path>')
-    # the menu on the board
-    x0, y0, x1, y1 = cafe.board(n)
-    cx = (x0 + x1) / 2
-    out.append(f'<text x="{cx}" y="{y0 + 38}" text-anchor="middle" font-size="11" letter-spacing="3.2" fill="{DECK_INK}" style="{MONO}">TODAY&#8217;S READS</text>')
-    out.append(f'<path d="M{cx - 64} {y0 + 52}h50m28 0h50" stroke="{DECK_INK}" stroke-width="0.7"/><path d="M{cx} {y0 + 48}l4 4l-4 4l-4 -4z" fill="none" stroke="{DECK_INK}" stroke-width="0.7"/>')
-    y = y0 + 92
-    for p in posts[:n]:
+    drawing, steam = cafe.scene(n)
+    out = [paper(W, H), drawing]
+    for sx, sy in steam:                        # steam off the cups, its dashes drifting up
+        for k, dx in enumerate((-3, 3)):
+            out.append(f'<path d="M{sx + dx:.1f} {sy:.1f}c-5 -8 5 -13 0 -21s5 -13 0 -21" stroke="{DECK_INK}" stroke-opacity="0.55" stroke-width="0.6" stroke-linecap="round" stroke-dasharray="3 4" fill="none">'
+                       f'<animate attributeName="stroke-dashoffset" values="0;14" dur="{1.8 + k * 0.5}s" repeatCount="indefinite"/></path>')
+    # the schedule: a drafting table of the posts
+    x0, x1 = 28, 470
+    y0 = max(30, (H - (22 + 50 * max(n, 2))) // 2 - 40)
+    out.append(f'<text x="{x0}" y="{y0 + 8}" font-size="11" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{MONO}">WRITING</text>')
+    out.append(f'<text x="{x1}" y="{y0 + 8}" text-anchor="end" font-size="12" fill="#3a3a3a">itsadarsh.substack.com</text>')
+    ty = y0 + 26
+    rh = 50
+    th = 22 + rh * max(n, 2)
+    out.append(f'<rect x="{x0}" y="{ty}" width="{x1 - x0}" height="{th}" fill="none" stroke="{DECK_INK}" stroke-width="1.2"/>')
+    out.append(f'<path d="M{x0} {ty + 22}H{x1}M{x1 - 92} {ty}V{ty + th}" stroke="{DECK_INK}" stroke-width="0.6"/>')
+    out.append(f'<text x="{x0 + 12}" y="{ty + 15}" font-size="8.5" letter-spacing="1.4" fill="{FAINT}" style="{MONO}">TITLE</text>')
+    out.append(f'<text x="{x1 - 80}" y="{ty + 15}" font-size="8.5" letter-spacing="1.4" fill="{FAINT}" style="{MONO}">ISSUED</text>')
+    y = ty + 22
+    for i, p in enumerate(posts[:n]):
         t = p["title"]
-        if len(t) > 46:
-            t = t[:45].rstrip() + "…"
-        when = dt.date.fromisoformat(p["date"]).strftime("%b %Y").lower()
-        out.append(f'<text x="{x0 + 26}" y="{y}" font-size="15" fill="{DECK_INK}">{esc(t)}</text>')
-        out.append(f'<text x="{x0 + 26}" y="{y + 16}" font-size="10.5" fill="{DECK_INK}" fill-opacity="0.55" style="{MONO}">{when}  ·  read &#8599;</text>')
-        y += 52
-    out.append(f'<text x="{cx}" y="{y1 - 20}" text-anchor="middle" font-size="10.5" fill="{DECK_INK}" fill-opacity="0.55" style="{MONO}">itsadarsh.substack.com</text>')
-    return svg_doc(W, H, "".join(out), css=mono_css(), title="writing: " + "; ".join(p["title"] for p in posts))
+        if len(t) > 44:
+            t = t[:43].rstrip() + "…"
+        when = dt.date.fromisoformat(p["date"]).strftime("%b %d %Y").lower()
+        if i:
+            out.append(f'<path d="M{x0} {y}H{x1}" stroke="{DECK_INK}" stroke-width="0.4" stroke-opacity="0.6"/>')
+        out.append(f'<text x="{x0 + 12}" y="{y + 22}" font-size="14.5" fill="{DECK_INK}">{esc(t)}</text>')
+        out.append(f'<text x="{x0 + 12}" y="{y + 38}" font-size="9.5" fill="{DECK_INK}" fill-opacity="0.5" style="{MONO}">read &#8599;</text>')
+        out.append(f'<text x="{x1 - 80}" y="{y + 22}" font-size="10.5" fill="{DECK_INK}" fill-opacity="0.75" style="{MONO}">{when}</text>')
+        y += rh
+    out.append(f'<text x="{x0}" y="{H - 26}" font-size="10" letter-spacing="0.6" fill="{FAINT}" style="{MONO}">fig. 2 · the cafe, axonometric · not to scale</text>')
+    css = mono_css() + ".cl{font-family:M,ui-monospace,monospace;font-size:9.5px;font-weight:600;letter-spacing:.4px;fill:#0a0a0b}.dm{font-family:M,ui-monospace,monospace;font-size:10px;fill:#0a0a0b;fill-opacity:.75}"
+    return svg_doc(W, H, "".join(out), css=css, title="writing: " + "; ".join(p["title"] for p in posts))
 
 
 def books(posts):

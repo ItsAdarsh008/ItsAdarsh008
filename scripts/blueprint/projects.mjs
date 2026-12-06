@@ -473,7 +473,7 @@ function partHonk() {
   // its home screen: a browser window, the week grid, the classes that overlap
   const z = 0.032;
   const kids = [line2([[-0.9, 0.5], [0.9, 0.5]], z, "ink")];
-  for (const x of [-0.82, -0.74, -0.66]) kids.push(flat(circlePts(x, 0.56, 0.022, 10), z, { tone: 0.3, line: "soft" }));
+  for (const x of [-0.82, -0.74, -0.66]) kids.push(flat(circlePts(x, 0.62, 0.022, 10), z, { tone: 0.3, line: "soft" }));
   kids.push(flat(roundPts(0, 0.36, 0.8, 0.07, 0.02, 4), z, { tone: 0.15, line: "ink" }));
   const days = 5, x0 = -0.8, cw = 0.32;
   kids.push(line2([[x0, 0.2], [x0 + days * cw, 0.2]], z, "soft"));
