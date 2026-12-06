@@ -65,7 +65,7 @@ def fetch_pushes():
     local = dt.timezone(dt.timedelta(hours=-5))
     now = dt.datetime.now(local)
     since = (now - dt.timedelta(days=30)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    q = {"query": """query($u:String!,$from:DateTime!,$since:GitTimestamp!){user(login:$u){contributionsCollection(from:$from){
+    q = {"query": """query($u:String!,$from:DateTime!,$since:GitTimestamp!){user(login:$u){contributionsCollection(from:$from){restrictedContributionsCount
         commitContributionsByRepository(maxRepositories:12){contributions{totalCount}
           repository{name isPrivate defaultBranchRef{target{... on Commit{history(first:8,since:$since){
             nodes{oid messageHeadline committedDate author{user{login}}}}}}}}}
@@ -89,9 +89,11 @@ def fetch_pushes():
             rows.append({"sha": c["oid"][:7], "repo": repo["name"], "msg": c["messageHeadline"],
                          "t": dt.datetime.fromisoformat(c["committedDate"].replace("Z", "+00:00")).astimezone(local).isoformat()})
     rows.sort(key=lambda r: r["t"], reverse=True)
+    # private work arrives only as a count: no names, no messages, one block
+    private = cc.get("restrictedContributionsCount") or 0
     by_day = {dd["date"]: dd["contributionCount"] for w in cc["contributionCalendar"]["weeks"] for dd in w["contributionDays"] if dd["contributionCount"]}
     return {"commits": sum(by_repo.values()), "repos": sorted(by_repo), "rows": rows[:4], "by_repo": by_repo,
-            "by_day": by_day, "asof": now.isoformat()}
+            "private": private, "by_day": by_day, "asof": now.isoformat()}
 
 
 def revisions_svg(d):
@@ -102,13 +104,14 @@ def revisions_svg(d):
     rows = d["rows"][:4]
     by_day, by_repo = d.get("by_day") or {}, d.get("by_repo") or {}
     asof = dt.datetime.fromisoformat(d["asof"]) if d.get("asof") else dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
-    head, rh, foot = 58, 54, (46 if by_repo else 0)
+    head, rh, foot = 58, 54, (46 if (by_repo or d.get("private")) else 0)
     H = 12 + head + rh * len(rows) + foot + 14
     ink, x0, x1 = DECK_INK, 12, W - 12
     y0 = 12
     out = [paper(W, H), f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{H - 24}" fill="none" stroke="{ink}" stroke-width="1.4"/>',
            f'<text x="{x0 + 18}" y="{y0 + 34}" font-size="11" font-weight="600" letter-spacing="2" fill="{ink}" style="{MONO}">REVISIONS</text>']
-    total = f'{d["commits"]:,} commits  ·  {len(d["repos"])} public repos  ·  30 days'
+    priv = d.get("private") or 0
+    total = f'{d["commits"] + priv:,} contributions  ·  {len(d["repos"])} public repos' + (" + private" if priv else "") + "  ·  30 days"
     out.append(f'<text x="{x1 - 18}" y="{y0 + 34}" text-anchor="end" font-size="13" fill="#3a3a3a">{total}</text>')
     # the last thirty days, a day to a bar
     if by_day:
@@ -150,20 +153,23 @@ def revisions_svg(d):
         out.append(f'<text x="{x1 - 18}" y="{y + 43}" text-anchor="end" font-size="10.5" fill="{FAINT}" style="{MONO}">{t.strftime("%b %d").lower()}</text>')
         y += rh
     # the month, by repo: one bar cut in proportion
-    if by_repo:
+    if by_repo or priv:
         out.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{ink}" stroke-opacity="0.6"/>')
         out.append(f'<text x="{x0 + 18}" y="{y + 28}" font-size="9.5" letter-spacing="1.5" fill="{FAINT}" style="{MONO}">BY REPO</text>')
         items = sorted(by_repo.items(), key=lambda kv: -kv[1])
+        if priv:
+            items.append(("private", priv))
         tot = sum(v for _, v in items) or 1
         bx, bx_end, by_ = x0 + 120, x1 - 18, y + 14
         span = bx_end - bx
         pats = ["none", "url(#rh1)", "url(#rh2)", "url(#rh3)"]
         out.append('<defs>' + "".join(f'<pattern id="rh{i}" width="{w_}" height="{w_}" patternUnits="userSpaceOnUse" patternTransform="rotate({a_})"><path d="M0 0V{w_}" stroke="{ink}" stroke-width="0.6"/></pattern>'
-                                      for i, (w_, a_) in enumerate(((3.2, 45), (2.2, -45), (4.5, 90)), 1)) + '</defs>')
+                                      for i, (w_, a_) in enumerate(((3.2, 45), (2.2, -45), (4.5, 90)), 1))
+                   + f'<pattern id="rhp" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.9" fill="{ink}"/></pattern>' + '</defs>')
         x = bx
         for i, (repo, v) in enumerate(items):
             w_ = span * v / tot
-            fill = pats[i % len(pats)]
+            fill = "url(#rhp)" if repo == "private" and priv else pats[i % len(pats)]
             out.append(f'<rect x="{x:.1f}" y="{by_}" width="{w_:.1f}" height="18" fill="{fill if fill != "none" else "#fbfbfb"}" stroke="{ink}" stroke-width="0.9"/>')
             label = f"{repo}  {v}"
             if w_ > len(label) * 7.2 + 16:
