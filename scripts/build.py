@@ -477,5 +477,4 @@ if __name__ == "__main__":
     hero()
     deck()
     talk()
-    footer()
     socials()

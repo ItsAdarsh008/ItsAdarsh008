@@ -21,8 +21,6 @@
 
 <p><a href="https://calendly.com/adarshthoduvakkal/30min"><img src="assets/talk.svg" width="100%" alt="talk to me about BCIs, physical AI and anything new"></a></p>
 
-<p><img src="assets/footer.svg" width="100%" alt="title block: drawn by adarsh thoduvakkal"></p>
-
 <p align="center">
 <a href="mailto:adarshthoduvakkal@gmail.com"><img src="assets/s-email.svg" width="34" alt="email"></a>
 <a href="https://github.com/ItsAdarsh008"><img src="assets/s-github.svg" width="34" alt="github"></a>
