@@ -62,6 +62,8 @@ def paper(W, H, r=14):
 def fetch_pushes():
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
     commits, repos, rows = 0, set(), []
+    by_repo, by_day = {}, {}
+    local = dt.timezone(dt.timedelta(hours=-5))
     for page in (1, 2, 3):
         evs = json.loads(http(f"https://api.github.com/users/{USER}/events/public?per_page=100&page={page}"))
         if not evs:
@@ -73,47 +75,94 @@ def fetch_pushes():
             repo = e["repo"]["name"].split("/")[-1]
             if repo == USER:  # the profile's own redraws aren't news
                 continue
-            commits += e["payload"].get("size") or len(e["payload"].get("commits", []))
+            n = e["payload"].get("size") or len(e["payload"].get("commits", []))
+            commits += n
             repos.add(repo)
+            by_repo[repo] = by_repo.get(repo, 0) + n
+            day = t.astimezone(local).date().isoformat()
+            by_day[day] = by_day.get(day, 0) + n
             for c in reversed(e["payload"].get("commits", [])):
                 rows.append({"sha": c["sha"][:7], "repo": repo, "msg": c["message"].splitlines()[0], "t": t.isoformat()})
-    return {"commits": commits, "repos": sorted(repos), "rows": rows[:4]}
+    return {"commits": commits, "repos": sorted(repos), "rows": rows[:4], "by_repo": by_repo, "by_day": by_day,
+            "asof": dt.datetime.now(local).isoformat()}
 
 
 def revisions_svg(d):
-    """The latest commits as a drawing's revision block: the same ruled table as
-    the title block in the footer, newest at the top."""
+    """The latest commits as a drawing's revision block: each change marked with a
+    revision triangle and its number, as drawings mark them, newest at the top;
+    a strip of the last thirty days over it, and the month by repo under it."""
     W = 1280
     rows = d["rows"][:4]
-    head, rh = 46, 36
-    H = 12 + head + rh * (len(rows) + 1) + 12
+    by_day, by_repo = d.get("by_day") or {}, d.get("by_repo") or {}
+    asof = dt.datetime.fromisoformat(d["asof"]) if d.get("asof") else dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
+    head, rh, foot = 58, 54, (46 if by_repo else 0)
+    H = 12 + head + rh * len(rows) + foot + 14
     ink, x0, x1 = DECK_INK, 12, W - 12
-    cols = [x0, 136, 262, 470, x1]  # rev · date · repo · description
     y0 = 12
     out = [paper(W, H), f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{H - 24}" fill="none" stroke="{ink}" stroke-width="1.4"/>',
-           f'<text x="{x0 + 16}" y="{y0 + 29}" font-size="11" font-weight="600" letter-spacing="2" fill="{ink}" style="{MONO}">REVISIONS</text>']
-    total = f'{d["commits"]:,} commits · last 30 days · {len(d["repos"])} public repos'
-    out.append(f'<text x="{x1 - 16}" y="{y0 + 29}" text-anchor="end" font-size="13" fill="#3a3a3a">{total}</text>')
-    # the one saturated colour, blinking the way the site's commit counter does
-    out.append(f'<circle cx="{x1 - 16 - len(total) * 6.75 - 12:.0f}" cy="{y0 + 24.5}" r="4.5" fill="#1f8a4c">'
-               '</circle>')
+           f'<text x="{x0 + 18}" y="{y0 + 34}" font-size="11" font-weight="600" letter-spacing="2" fill="{ink}" style="{MONO}">REVISIONS</text>']
+    total = f'{d["commits"]:,} commits  ·  {len(d["repos"])} repos  ·  30 days'
+    out.append(f'<text x="{x1 - 18}" y="{y0 + 34}" text-anchor="end" font-size="13" fill="#3a3a3a">{total}</text>')
+    # the last thirty days, a day to a bar
+    if by_day:
+        days = [(asof.date() - dt.timedelta(days=29 - i)) for i in range(30)]
+        vals = [by_day.get(dd.isoformat(), 0) for dd in days]
+        top = max(vals) or 1
+        bx0, bw, gap, bh = 190, 13, 4, 26
+        base = y0 + 40
+        for i, v in enumerate(vals):
+            x = bx0 + i * (bw + gap)
+            if v:
+                hgt = max(2.5, bh * v / top)
+                out.append(f'<rect x="{x}" y="{base - hgt:.1f}" width="{bw}" height="{hgt:.1f}" fill="{ink}" fill-opacity="{0.2 + 0.5 * v / top:.2f}"/>')
+            else:
+                out.append(f'<rect x="{x}" y="{base - 1}" width="{bw}" height="1" fill="{ink}" fill-opacity="0.25"/>')
+        out.append(f'<text x="{bx0}" y="{base + 12}" font-size="9" fill="{FAINT}" style="{MONO}">{days[0].strftime("%b %d").lower()}</text>')
+        out.append(f'<text x="{bx0 + 30 * (bw + gap) - gap}" y="{base + 12}" text-anchor="end" font-size="9" fill="{FAINT}" style="{MONO}">today</text>')
     y = y0 + head
     out.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{ink}" stroke-opacity="0.6"/>')
-    for i, lab in enumerate(["REV", "DATE", "REPO", "DESCRIPTION"]):
-        out.append(f'<text x="{cols[i] + 16}" y="{y + 23}" font-size="9.5" letter-spacing="1.5" fill="{FAINT}" style="{MONO}">{lab}</text>')
-    for c in cols[1:-1]:
-        out.append(f'<line x1="{c}" y1="{y}" x2="{c}" y2="{H - 12}" stroke="{ink}" stroke-opacity="0.6"/>')
+    def ago(t):
+        days_ = (asof.date() - t.astimezone(asof.tzinfo).date()).days
+        return "today" if days_ <= 0 else "yesterday" if days_ == 1 else f"{days_} days ago"
+    n0 = d["commits"]
     for k, r in enumerate(rows):
-        y += rh
-        out.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{ink}" stroke-opacity="{0.6 if k == 0 else 0.22}"/>')
+        t = dt.datetime.fromisoformat(r["t"])
+        if k:
+            out.append(f'<line x1="{x0 + 18}" y1="{y}" x2="{x1 - 18}" y2="{y}" stroke="{ink}" stroke-opacity="0.18"/>')
+        # the revision triangle, its number
+        tx, ty = x0 + 38, y + 29
+        out.append(f'<path d="M{tx} {ty - 12}L{tx + 12} {ty + 9}H{tx - 12}Z" fill="none" stroke="{ink}" stroke-width="1.1" stroke-linejoin="round"/>')
+        out.append(f'<text x="{tx}" y="{ty + 5.5}" text-anchor="middle" font-size="9" font-weight="600" fill="{ink}" style="{MONO}">{n0 - k}</text>')
         msg = r["msg"]
-        if len(msg) > 80:
-            msg = msg[:78].rstrip(" ,;:") + "…"
-        when = dt.datetime.fromisoformat(r["t"]).strftime("%b %d").lower()
-        out.append(f'<text x="{cols[0] + 16}" y="{y + 23}" font-size="12.5" fill="{ink}" fill-opacity="0.7" style="{MONO}">{esc(r["sha"])}</text>')
-        out.append(f'<text x="{cols[1] + 16}" y="{y + 23}" font-size="12.5" fill="{ink}" fill-opacity="0.7" style="{MONO}">{when}</text>')
-        out.append(f'<text x="{cols[2] + 16}" y="{y + 23}" font-size="13.5" font-weight="600" fill="{ink}">{esc(r["repo"])}</text>')
-        out.append(f'<text x="{cols[3] + 16}" y="{y + 23}" font-size="13.5" fill="{ink}">{esc(msg)}</text>')
+        if len(msg) > 96:
+            msg = msg[:94].rstrip(" ,;:") + "…"
+        out.append(f'<text x="{x0 + 74}" y="{y + 25}" font-size="14.5" fill="{ink}">{esc(msg)}</text>')
+        out.append(f'<text x="{x0 + 74}" y="{y + 43}" font-size="11" fill="{ink}" fill-opacity="0.55" style="{MONO}">'
+                   f'<tspan font-weight="600" fill-opacity="1">{esc(r["repo"])}</tspan>  ·  {esc(r["sha"])}</text>')
+        out.append(f'<text x="{x1 - 18}" y="{y + 25}" text-anchor="end" font-size="11.5" fill="{ink}" fill-opacity="0.75" style="{MONO}">{ago(t)}</text>')
+        out.append(f'<text x="{x1 - 18}" y="{y + 43}" text-anchor="end" font-size="10.5" fill="{FAINT}" style="{MONO}">{t.strftime("%b %d").lower()}</text>')
+        y += rh
+    # the month, by repo: one bar cut in proportion
+    if by_repo:
+        out.append(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{ink}" stroke-opacity="0.6"/>')
+        out.append(f'<text x="{x0 + 18}" y="{y + 28}" font-size="9.5" letter-spacing="1.5" fill="{FAINT}" style="{MONO}">BY REPO</text>')
+        items = sorted(by_repo.items(), key=lambda kv: -kv[1])
+        tot = sum(v for _, v in items) or 1
+        bx, bx_end, by_ = x0 + 120, x1 - 18, y + 14
+        span = bx_end - bx
+        pats = ["none", "url(#rh1)", "url(#rh2)", "url(#rh3)"]
+        out.append('<defs>' + "".join(f'<pattern id="rh{i}" width="{w_}" height="{w_}" patternUnits="userSpaceOnUse" patternTransform="rotate({a_})"><path d="M0 0V{w_}" stroke="{ink}" stroke-width="0.6"/></pattern>'
+                                      for i, (w_, a_) in enumerate(((3.2, 45), (2.2, -45), (4.5, 90)), 1)) + '</defs>')
+        x = bx
+        for i, (repo, v) in enumerate(items):
+            w_ = span * v / tot
+            fill = pats[i % len(pats)]
+            out.append(f'<rect x="{x:.1f}" y="{by_}" width="{w_:.1f}" height="18" fill="{fill if fill != "none" else "#fbfbfb"}" stroke="{ink}" stroke-width="0.9"/>')
+            label = f"{repo}  {v}"
+            if w_ > len(label) * 7.2 + 16:
+                out.append(f'<rect x="{x + 6:.1f}" y="{by_ + 3}" width="{len(label) * 6.6 + 8:.1f}" height="12" fill="#f6f6f4"/>')
+                out.append(f'<text x="{x + 10:.1f}" y="{by_ + 12.5}" font-size="10" fill="{ink}" style="{MONO}">{esc(label)}</text>')
+            x += w_
     return svg_doc(W, H, "".join(out), css=mono_css(), title=f'{d["commits"]} commits in the last 30 days')
 
 
@@ -139,7 +188,7 @@ def year_svg(d):
     peak = max(counts) or 1
     rng = random.Random(5)
     out = [paper(W, H, 18),
-           f'<text x="{ox}" y="44" font-size="11.5" fill="{FAINT}" letter-spacing="0.6" style="{MONO}">last 12 months · one bot a day</text>',
+           f'<text x="{ox}" y="44" font-size="11.5" fill="{FAINT}" letter-spacing="0.6" style="{MONO}">last 12 months</text>',
            f'<text x="{W - ox}" y="46" text-anchor="end" font-size="26" fill="{DECK_INK}">{d["total"]:,}<tspan font-size="12" fill="{MUTED}" dx="8">contributions</tspan></text>']
     marks, bots = [], []
     last_month = None
@@ -300,7 +349,7 @@ def writing_svg(posts):
 def books(posts):
     with open(os.path.join(A, "writing.svg"), "w") as f:
         f.write(writing_svg(posts))
-    return ('<p><a href="https://itsadarsh.substack.com"><img src="assets/writing.svg" width="100%" alt="writing: '
+    return ('<p><a href="https://adarshthoduvakkal.com/thoughts"><img src="assets/writing.svg" width="100%" alt="writing: '
             + esc("; ".join(p["title"] for p in posts)) + '"></a></p>')
 
 

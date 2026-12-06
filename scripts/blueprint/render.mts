@@ -34,6 +34,11 @@ function roomFor(names: string[]) {
 
 const fade = (from: number, to: number, x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
+/** drawings whose parts spread to the edges: their names go in the clear band under them, not beside the parts */
+const NAMES_BELOW: Record<string, number> = { microbot_v1: 132 };
+/** the drawing being rendered, so its rules can be looked up by name */
+let drawing = "";
+
 /** one pose of a blueprint, as BlueprintSvg would draw it (less the names, which only come fully open) */
 function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: string, plot: boolean, nameSize = 9, still = false, thin = 1) {
   const f = draw(bp, pose, fitAt(fits, pose.open, pose.cut));
@@ -60,7 +65,16 @@ function frame(bp: Blueprint, pose: Pose, fits: ReturnType<typeof fitFor>, id: s
   }
   const apart = fade(0.7, 0.95, pose.open);
   if (apart > 0) {
-    const names = callouts(f, bp.parts.map((p) => p.name), { size: nameSize, sides: sidesFor(bp, "open") });
+    const sides = sidesFor(bp, "open") ?? new Map();
+    if (drawing === "microbot_v1") {
+      // on the right the ball's leader runs under the arm's, so its name goes under the arm's
+      // its parts, in the order the model lists them: ball, port, left arm, right arm
+      sides.set(2, { left: true, order: 0 });
+      sides.set(1, { left: true, order: 1 });
+      sides.set(3, { left: false, order: 0 });
+      sides.set(0, { left: false, order: 1 });
+    }
+    const names = callouts(f, bp.parts.map((p) => p.name), { size: nameSize, sides, top: NAMES_BELOW[drawing] ?? 12 });
     out.push(`<g opacity="${apart.toFixed(2)}" style="font-family:${MONO}" font-size="${nameSize.toFixed(1)}" font-weight="600" fill="currentColor">`);
     for (const n of names) out.push(`<path d="${n.leader}" fill="none" stroke="currentColor" stroke-width="0.4" stroke-opacity="0.8"/><circle cx="${n.ax}" cy="${n.ay}" r="0.9"/><text x="${n.x}" y="${n.y}" text-anchor="${n.end}" letter-spacing="0.4">${n.name}</text>`);
     out.push("</g>");
@@ -91,6 +105,7 @@ for (const name of NAMES) {
   const room = roomFor(bp.parts.map((p) => p.name));
   const fits = fitFor(bp, STILL.has(name) ? TIGHT : WHOLE, room.apart);
   const id = `h${name.slice(0, 3)}`;
+  drawing = name;
   const kind = bp.reveal.kind;
   // the peek, eased along a half cosine the way the site glides it
   const steps = 7;

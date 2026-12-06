@@ -16,7 +16,7 @@
 <p><img src="assets/year.svg" width="100%" alt="contributions over the last year, one dot per day"></p>
 
 <!-- WRITING:START -->
-<p><a href="https://itsadarsh.substack.com"><img src="assets/writing.svg" width="100%" alt="writing: Why you should read, and read a lot; How many paths could your life have taken?"></a></p>
+<p><a href="https://adarshthoduvakkal.com/thoughts"><img src="assets/writing.svg" width="100%" alt="writing: Why you should read, and read a lot; How many paths could your life have taken?"></a></p>
 <!-- WRITING:END -->
 
 <p><a href="https://calendly.com/adarshthoduvakkal/30min"><img src="assets/talk.svg" width="100%" alt="talk to me about BCIs, physical AI and anything new"></a></p>
