@@ -382,9 +382,8 @@ def parts_strip():
         # its tag
         ty = ty1 - 50
         g.append(f'<rect x="{cx0 + 14:.1f}" y="{ty}" width="{cw - 28:.1f}" height="36" rx="4" fill="#fbfbfb" stroke="{DECK_INK}" stroke-opacity="0.35"/>')
-        g.append(f'<text x="{cx0 + 24:.1f}" y="{ty + 15}" font-size="9" letter-spacing="1.2" fill="{FAINT}" style="{mono}">NO. {no}</text>')
-        g.append(f'<text x="{cx0 + 24:.1f}" y="{ty + 29}" font-size="12.5" font-weight="600" fill="{DECK_INK}">{esc(name)}</text>')
-        g.append(f'<text x="{cx0 + cw - 24:.1f}" y="{ty + 15}" text-anchor="end" font-size="9.5" fill="{DECK_INK}" fill-opacity="0.55" style="{mono}">{esc(note)}</text>')
+        g.append(f'<text x="{cx0 + 24:.1f}" y="{ty + 16}" font-size="12.5" font-weight="600" fill="{DECK_INK}">{esc(name)}</text>')
+        g.append(f'<text x="{cx0 + 24:.1f}" y="{ty + 29}" font-size="9.5" fill="{DECK_INK}" fill-opacity="0.55" style="{mono}">{esc(note)}</text>')
     css = mono_css() + BP_CSS
     write("parts.svg", svg_doc(W, H, "".join(g), css=css, title="parts drawer: magic-hour-remotion, second look, honk, nfc business card, access pad"))
 
@@ -412,7 +411,7 @@ def talk():
     arm = json.load(open(os.path.join(ROOT, "scripts", "blueprint", "out", "arm.json")))
     body.append(f'<svg x="{cx0 - 10}" y="14" width="182" height="182" viewBox="0 0 200 200" style="color:#0a0a0b" overflow="visible">'
                 + arm["statics"] + arm["rest"] + "</svg>")
-    body.append(f'<text x="{cx1}" y="58" text-anchor="end" font-size="12" letter-spacing="0.6" fill="{FAINT}" style="{mono}">fig. 1 · six-axis arm</text>')
+    body.append(f'<text x="{cx1}" y="58" text-anchor="end" font-size="12" letter-spacing="0.6" fill="{FAINT}" style="{mono}">fig. 1 · umi gripper</text>')
     by = H - 62
     body.append(f'<rect x="{cx1 - 236}" y="{by}" width="236" height="40" rx="11" fill="#fbfbfb" stroke="#121212" stroke-opacity="0.2"/>')
     body.append(f'<g transform="translate({cx1 - 220} {by + 10})" fill="none" stroke="#121212" stroke-width="1.5" stroke-linecap="round">'

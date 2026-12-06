@@ -2,8 +2,8 @@
 
   assets/revisions.svg   the latest commits, as a drawing's revision block
   assets/year.svg        the last year of contributions, one dot a day
-  assets/book-N.svg      the latest writing, as a stack of books in ASCII
-  README.md              the stack, between the WRITING markers
+  assets/writing.svg     the latest writing, chalked on a cafe's board in dots
+  README.md              the cafe, between the WRITING markers
 
 Needs GITHUB_TOKEN (the Action's own is enough). With --seed FILE it draws
 from saved data instead of asking anyone, which is how the first copy was made.
@@ -180,136 +180,34 @@ def fetch_writing():
 
 
 def writing_svg(posts):
-    """The writing as a bookshelf drawn in small characters, the thoughts page's
-    ASCII hand: two shelves of books, every spine its own pattern and height, a
-    lean, a lying-down stack, bookends, a plant and a mug. The real posts are the
-    bold books, and a leader runs from each up to its title. Full width."""
-    W = 1280
-    FS = 7.2                  # small characters: the shelf reads as a picture
-    CWm = FS * 0.6
-    LH = FS * 1.02
-    COLS = int((W - 60) / CWm)
-    ROWS = 42
-    rng = random.Random(42)
-    grid = [[" "] * COLS for _ in range(ROWS)]
-    ink = [[" "] * COLS for _ in range(ROWS)]
-
-    def put(r, c, text, k):
-        for i, ch in enumerate(text):
-            if 0 <= r < ROWS and 0 <= c + i < COLS and ch != "\0":
-                grid[r][c + i] = ch
-                ink[r][c + i] = k
-
-    FILL = [":", "|", "=", "#", ".", "~", "+", "/"]
-    SHELVES = [19, 40]            # the rows the boards sit on
-    real_spots = []
-
-    def book(c, base, w, h, k, fill, band=True):
-        top = base - h
-        put(top, c + 1, "_" * (w - 2), k)
-        for r in range(top + 1, base):
-            put(r, c, "|", k)
-            put(r, c + w - 1, "|", k)
-            if w > 2:
-                inner = ""
-                for i in range(w - 2):
-                    inner += fill if (r + i) % 2 == 0 or fill in "|:=" else " "
-                put(r, c + 1, inner, "0" if k != "3" else "1")
-        if band and h > 5 and w > 2:
-            for rb in (top + 2, base - 2):
-                put(rb, c + 1, "=" * (w - 2), k)
-
-    def plant(c, base):
-        art = ["  \\ | /  ", " -\\|/- ", "  .-'-.  ", " (     ) ", "  \\___/  "]
-        for i, ln in enumerate(art):
-            put(base - len(art) + i, c, ln, "1")
-
-    def mug(c, base):
-        art = ["  ) )  ", " ( (   ", " ._____.", " |     |]", " \\_____/"]
-        for i, ln in enumerate(art):
-            put(base - len(art) + i, c, ln, "1")
-
-    def stack(c, base, n):
-        for i in range(n):
-            w = 22 + rng.randint(-4, 4)
-            off = rng.randint(0, 3)
-            r = base - 1 - i * 2
-            put(r - 1, c + off + 1, "_" * (w - 2), "2")
-            put(r, c + off, "|" + "=" * 2 + "_" * (w - 6) + "=" * 2 + "|", "2")
-        return c + 30
-
-    # the posts go on the top shelf, spaced across it so their titles have room
-    slots = [int(COLS * (0.18 + 0.42 * i / max(1, len(posts) - 1 if len(posts) > 1 else 1))) for i in range(len(posts))] if len(posts) > 1 else [int(COLS * 0.3)]
-    placed = set()
-    for si, base in enumerate(SHELVES):
-        c = 3
-        put(base, 0, "=" * COLS, "3")
-        put(base + 1, 2, "||", "2") if base + 1 < ROWS else None
-        put(base + 1, COLS - 4, "||", "2") if base + 1 < ROWS else None
-        put(base - 1, 1, "[", "2")
-        while c < COLS - 8:
-            if si == 0:
-                hit = [s for s in slots if c <= s < c + 6]
-                if hit:
-                    idx = slots.index(hit[0])
-                    w, h = 7, 15
-                    book(c, base, w, h, "3", "#", band=True)
-                    real_spots.append((idx, c + w // 2, base - h))
-                    c += w + 1
-                    continue
-            roll = rng.random()
-            if si == 0 and "plant" not in placed and c >= int(COLS * 0.8):
-                placed.add("plant"); plant(c + 1, base); c += 12; continue
-            if si == 1 and "stack" not in placed and c >= int(COLS * 0.55):
-                placed.add("stack"); c = stack(c + 1, base, 4); continue
-            if si == 1 and "mug" not in placed and c >= int(COLS * 0.88):
-                placed.add("mug"); mug(c + 1, base); c += 12; continue
-            if roll < 0.05 and c < COLS - 20:
-                # a book leaning on the next
-                for i in range(10):
-                    put(base - 1 - i, c + i // 2, "/", "2")
-                    put(base - 1 - i, c + 3 + i // 2, "/", "2")
-                c += 9
-                continue
-            w = rng.choice([3, 3, 4, 4, 4, 5, 5, 6])
-            h = rng.randint(9, 16)
-            book(c, base, w, h, rng.choice(["1", "1", "2"]), rng.choice(FILL))
-            c += w + (1 if rng.random() < 0.15 else 0)
-        put(base - 1, COLS - 2, "]", "2")
-
-    op = {"0": 0.32, "1": 0.5, "2": 0.75, "3": 1}
-    top_pad = 96
-    H = round(top_pad + ROWS * LH + 34)
-    ox = 30
-    out = [paper(W, H, 18),
-           f'<text x="40" y="38" font-size="11" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{MONO}">WRITING</text>',
-           f'<text x="{W - 40}" y="38" text-anchor="end" font-size="13" fill="#3a3a3a">itsadarsh.substack.com</text>']
-    rows = []
-    for r in range(ROWS):
-        spans, c = [], 0
-        while c < COLS:
-            if grid[r][c] == " ":
-                c += 1
-                continue
-            k = ink[r][c]
-            c0 = c
-            while c < COLS and ink[r][c] == k and grid[r][c] != " ":
-                c += 1
-            spans.append(f'<tspan x="{ox + c0 * CWm:.1f}" fill-opacity="{op[k]}" font-weight="{600 if k == "3" else 400}">{esc("".join(grid[r][c0:c]))}</tspan>')
-        if spans:
-            rows.append(f'<text y="{top_pad + (r + 0.8) * LH:.1f}" xml:space="preserve" style="{MONO}">{"".join(spans)}</text>')
-    out.append(f'<g font-size="{FS}" fill="{DECK_INK}">{"".join(rows)}</g>')
-    # each post's title above the shelf, a leader down to its book
-    for idx, col, toprow in real_spots:
-        p = posts[idx]
-        bx = ox + col * CWm
-        by = top_pad + toprow * LH
-        tx, ty = bx - 6, 66
+    """The writing as a cafe in dots: the posts chalked on the board as the menu,
+    the counter, the machine and the window around it. Steam rises from the cups."""
+    import cafe
+    n = min(len(posts), 5)
+    W, H = cafe.W, cafe.H
+    out = [paper(W, H), cafe.scene(n)]
+    oy = 0
+    # steam off the cups: dashed strokes whose dashes drift upward
+    for sx, sy in cafe.STEAM:
+        for k, dx in enumerate((-5, 5)):
+            x, y = sx + dx, sy
+            out.append(f'<path d="M{x} {y}c-6 -10 6 -16 0 -26s6 -16 0 -26" stroke="{DECK_INK}" stroke-opacity="0.5" stroke-width="0.8" stroke-linecap="round" stroke-dasharray="4 5" fill="none">'
+                       f'<animate attributeName="stroke-dashoffset" values="0;18" dur="{1.8 + k * 0.5}s" repeatCount="indefinite"/></path>')
+    # the menu on the board
+    x0, y0, x1, y1 = cafe.board(n)
+    cx = (x0 + x1) / 2
+    out.append(f'<text x="{cx}" y="{y0 + 38}" text-anchor="middle" font-size="11" letter-spacing="3.2" fill="{DECK_INK}" style="{MONO}">TODAY&#8217;S READS</text>')
+    out.append(f'<path d="M{cx - 64} {y0 + 52}h50m28 0h50" stroke="{DECK_INK}" stroke-width="0.7"/><path d="M{cx} {y0 + 48}l4 4l-4 4l-4 -4z" fill="none" stroke="{DECK_INK}" stroke-width="0.7"/>')
+    y = y0 + 92
+    for p in posts[:n]:
+        t = p["title"]
+        if len(t) > 46:
+            t = t[:45].rstrip() + "…"
         when = dt.date.fromisoformat(p["date"]).strftime("%b %Y").lower()
-        out.append(f'<path d="M{bx:.1f} {by - 2:.1f}V{ty + 18}" fill="none" stroke="{DECK_INK}" stroke-width="0.9" stroke-opacity="0.7"/>')
-        out.append(f'<circle cx="{bx:.1f}" cy="{by - 2:.1f}" r="2" fill="{DECK_INK}"/>')
-        out.append(f'<text x="{bx + 8:.1f}" y="{ty}" font-size="17" fill="{DECK_INK}">{esc(p["title"].lower())}</text>')
-        out.append(f'<text x="{bx + 8:.1f}" y="{ty + 18}" font-size="11" fill="{FAINT}" letter-spacing="0.4" style="{MONO}">{when} · read ↗</text>')
+        out.append(f'<text x="{x0 + 26}" y="{y}" font-size="15" fill="{DECK_INK}">{esc(t)}</text>')
+        out.append(f'<text x="{x0 + 26}" y="{y + 16}" font-size="10.5" fill="{DECK_INK}" fill-opacity="0.55" style="{MONO}">{when}  ·  read &#8599;</text>')
+        y += 52
+    out.append(f'<text x="{cx}" y="{y1 - 20}" text-anchor="middle" font-size="10.5" fill="{DECK_INK}" fill-opacity="0.55" style="{MONO}">itsadarsh.substack.com</text>')
     return svg_doc(W, H, "".join(out), css=mono_css(), title="writing: " + "; ".join(p["title"] for p in posts))
 
 

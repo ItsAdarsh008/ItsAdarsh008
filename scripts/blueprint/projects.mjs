@@ -412,33 +412,24 @@ function backline() {
 // ---------- the talk card: a robot arm, for physical AI ----------
 
 function robotArm() {
-  const b = build();
+  // a UMI-style handheld gripper: a pistol grip and trigger, the body, a camera on top
+  // looking down the fingers, two fin-ray fingers on a parallel jaw
   const out = [];
-  out.push(...column(b, 0, 0, -0.95, -0.82, 0.42, 32, { part: "base", tone: 0.3 }).map((f) => ({ ...f, inside: false })));
-  out.push(...column(b, 0, 0, -0.82, -0.62, 0.26, 28, { part: "base", tone: 0.85 }).map((f) => ({ ...f, inside: false })));
-  // shoulder, upper arm, elbow, forearm, wrist: each link a box turned about its own joint
-  const link = (x0, y0, len, ang, w, tone, id) => {
-    const faces = box(x0 + len / 2, y0, 0, len / 2, w, w * 0.9, { rest: { part: id, tone, line: "ink" }, front: { part: id, tone, line: "bold" } });
-    return faces.map((f) => turn(f, rotZ(ang, [x0, y0])));
-  };
-  const shoulder = [0, -0.55];
-  const a1 = 1.15, l1 = 0.78;
-  const elbow = [shoulder[0] + l1 * Math.cos(a1), shoulder[1] + l1 * Math.sin(a1)];
-  const a2 = -0.35, l2 = 0.66;
-  const wrist = [elbow[0] + l2 * Math.cos(a2), elbow[1] + l2 * Math.sin(a2)];
-  out.push(...link(shoulder[0], shoulder[1], l1, a1, 0.085, 0.08, "arm"));
-  out.push(...link(elbow[0], elbow[1], l2, a2, 0.07, 0.08, "arm"));
-  for (const [cx, cy, r] of [[...shoulder, 0.13], [...elbow, 0.11], [...wrist, 0.09]]) {
-    out.push(...b.cyl(cx, cy, -0.11, 0.11, r, 24, { part: "joint", tone: 0.9 }).map((f) => ({ ...f, inside: false })));
-  }
-  // the gripper: two fingers, open
-  const a3 = -1.2;
-  out.push(...link(wrist[0], wrist[1], 0.22, a3 + 0.35, 0.025, 0.2, "grip"));
-  out.push(...link(wrist[0], wrist[1], 0.22, a3 - 0.35, 0.025, 0.2, "grip"));
+  const body = box(0.0, 0.12, 0, 0.36, 0.07, 0.1, { rest: { tone: 0.35, line: "ink" }, top: { tone: 0.05, line: "bold" }, right: { tone: 0.1, line: "bold" } });
+  out.push(...body);
+  out.push(...box(-0.24, -0.2, 0, 0.07, 0.26, 0.075, { rest: { tone: 0.55, line: "ink" }, front: { tone: 0.45, line: "bold" } }).map((f) => turn(f, rotZ(-0.28, [-0.24, 0.05]))));
+  out.push(...box(-0.06, -0.04, 0, 0.03, 0.08, 0.035, { rest: { tone: 0.8, line: "ink" } }).map((f) => turn(f, rotZ(-0.28, [-0.06, 0.05]))));
+  // the camera, its lens on the face that looks forward
+  const lens = circlePts(0, 0, 0.055, 20).map(([u, v]) => [0.311, 0.33 + v, 0 - u]);
+  out.push(...box(0.2, 0.33, 0, 0.11, 0.12, 0.09, { rest: { tone: 0.6, line: "ink" }, right: { tone: 0.2, line: "bold", kids: [{ pts: lens, tone: 0.9, line: "ink", kids: [] }] } }));
+  // the jaw plate, the two fingers
+  out.push(...box(0.4, 0.1, 0, 0.04, 0.1, 0.34, { rest: { tone: 0.5, line: "ink" }, right: { tone: 0.15, line: "bold" } }));
+  const finger = (pts, ribs) => prism(pts, 0.03, 0.17, { front: { tone: 0.05, line: "bold" }, back: { tone: 0.3, line: "soft" }, walls: { tone: 0.55, line: "ink" }, kids: ribs.map((m) => ({ mark: m.map(([x, y]) => [x, y, 0.171]), line: "ink" })) }).map((f) => turn(f));
+  const ribs = (s) => [0.55, 0.65, 0.75, 0.85].map((x) => { const t = (x - 0.44) / 0.51; return [[x, s * (0.11 + 0.01 * t)], [x, s * (0.3 - 0.18 * t)]]; });
+  out.push(...finger([[0.44, -0.3], [0.95, -0.12], [0.44, -0.1]], ribs(-1)));
+  out.push(...finger([[0.44, 0.1], [0.95, 0.12], [0.44, 0.3]], ribs(1)));
   return out;
 }
-
-// ---------- the parts drawer ----------
 
 // things lying on a top face: drawn in the face's own plane, then stood up
 const onTop = (pts2, y, opts) => turn(flat(pts2, y, opts));
@@ -539,7 +530,7 @@ const SPEC = {
   arm: {
     model: robotArm,
     parts: [],
-    view: { yaw: -0.5, pitch: 0.3, tilt: 0, roll: 0 },
+    view: { yaw: -0.7, pitch: 0.5, tilt: 0, roll: 0 },
     reveal: { kind: "open", axis: [[0, -0.9, 0], [0, -0.85, 0]] },
     sheet: { size: "6 dof", dim: [[-0.42, -0.95, 0], [0.42, -0.95, 0], [0, -0.3, 0]] },
     centres: [[0, -0.55, 0.11, 0.2]],
