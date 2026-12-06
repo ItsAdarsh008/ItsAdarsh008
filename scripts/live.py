@@ -175,7 +175,10 @@ def fetch_writing():
     posts = []
     for it in root.iter("item"):
         t = dt.datetime.strptime(it.findtext("pubDate"), "%a, %d %b %Y %H:%M:%S %Z")
-        posts.append({"title": it.findtext("title"), "link": it.findtext("link"), "date": t.date().isoformat()})
+        body = it.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
+        words = len(re.sub(r"<[^>]+>", " ", body).split())
+        posts.append({"title": it.findtext("title"), "link": it.findtext("link"), "date": t.date().isoformat(),
+                      "sub": (it.findtext("description") or "").strip(), "minutes": max(1, round(words / 230)) if words else None})
     return posts[:6]
 
 
@@ -191,31 +194,55 @@ def writing_svg(posts):
         for k, dx in enumerate((-3, 3)):
             out.append(f'<path d="M{sx + dx:.1f} {sy:.1f}c-5 -8 5 -13 0 -21s5 -13 0 -21" stroke="{DECK_INK}" stroke-opacity="0.55" stroke-width="0.6" stroke-linecap="round" stroke-dasharray="3 4" fill="none">'
                        f'<animate attributeName="stroke-dashoffset" values="0;14" dur="{1.8 + k * 0.5}s" repeatCount="indefinite"/></path>')
-    # the schedule: a drafting table of the posts
-    x0, x1 = 28, 470
-    y0 = max(30, (H - (22 + 50 * max(n, 2))) // 2 - 40)
-    out.append(f'<text x="{x0}" y="{y0 + 8}" font-size="11" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{MONO}">WRITING</text>')
-    out.append(f'<text x="{x1}" y="{y0 + 8}" text-anchor="end" font-size="12" fill="#3a3a3a">itsadarsh.substack.com</text>')
-    ty = y0 + 26
-    rh = 50
-    th = 22 + rh * max(n, 2)
-    out.append(f'<rect x="{x0}" y="{ty}" width="{x1 - x0}" height="{th}" fill="none" stroke="{DECK_INK}" stroke-width="1.2"/>')
-    out.append(f'<path d="M{x0} {ty + 22}H{x1}M{x1 - 92} {ty}V{ty + th}" stroke="{DECK_INK}" stroke-width="0.6"/>')
-    out.append(f'<text x="{x0 + 12}" y="{ty + 15}" font-size="8.5" letter-spacing="1.4" fill="{FAINT}" style="{MONO}">TITLE</text>')
-    out.append(f'<text x="{x1 - 80}" y="{ty + 15}" font-size="8.5" letter-spacing="1.4" fill="{FAINT}" style="{MONO}">ISSUED</text>')
-    y = ty + 22
-    for i, p in enumerate(posts[:n]):
-        t = p["title"]
-        if len(t) > 44:
-            t = t[:43].rstrip() + "…"
-        when = dt.date.fromisoformat(p["date"]).strftime("%b %d %Y").lower()
-        if i:
-            out.append(f'<path d="M{x0} {y}H{x1}" stroke="{DECK_INK}" stroke-width="0.4" stroke-opacity="0.6"/>')
-        out.append(f'<text x="{x0 + 12}" y="{y + 22}" font-size="14.5" fill="{DECK_INK}">{esc(t)}</text>')
-        out.append(f'<text x="{x0 + 12}" y="{y + 38}" font-size="9.5" fill="{DECK_INK}" fill-opacity="0.5" style="{MONO}">read &#8599;</text>')
-        out.append(f'<text x="{x1 - 80}" y="{y + 22}" font-size="10.5" fill="{DECK_INK}" fill-opacity="0.75" style="{MONO}">{when}</text>')
-        y += rh
-    out.append(f'<text x="{x0}" y="{H - 26}" font-size="10" letter-spacing="0.6" fill="{FAINT}" style="{MONO}">fig. 2 · the cafe, axonometric · not to scale</text>')
+    # the latest essay, given room; the earlier ones listed under it
+    def wrap(text, n):
+        lines, cur = [], ""
+        for w in text.split():
+            if len(cur) + len(w) + 1 > n and cur:
+                lines.append(cur)
+                cur = w
+            else:
+                cur = (cur + " " + w).strip()
+        return lines + [cur] if cur else lines
+    def meta(p):
+        d = dt.date.fromisoformat(p["date"]).strftime("%b %d %Y").lower()
+        return d + (f'  ·  {p["minutes"]} min read' if p.get("minutes") else "")
+    x0, x1 = 40, 500
+    out.append(f'<text x="{x0}" y="56" font-size="11" font-weight="600" letter-spacing="2" fill="{DECK_INK}" style="{MONO}">WRITING</text>')
+    out.append(f'<text x="{x1}" y="56" text-anchor="end" font-size="12" fill="#3a3a3a">itsadarsh.substack.com</text>')
+    first, rest = posts[0], posts[1:4]
+    # one line if it fits, else two balanced ones rather than a long line and an orphan
+    t_ = first["title"]
+    if len(t_) <= 34:
+        title = [t_]
+    else:
+        words_ = t_.split()
+        best = min(range(1, len(words_)), key=lambda i: abs(len(" ".join(words_[:i])) - len(" ".join(words_[i:]))))
+        title = [" ".join(words_[:best]), " ".join(words_[best:])]
+    sub = wrap(first.get("sub", ""), 54)[:2]
+    y = 104
+    out.append(f'<text x="{x0}" y="{y}" font-size="10.5" letter-spacing="0.4" fill="{FAINT}" style="{MONO}">latest  ·  {esc(meta(first))}</text>')
+    y += 38
+    for ln in title:
+        out.append(f'<text x="{x0}" y="{y}" font-size="26" letter-spacing="-0.4" fill="{DECK_INK}">{esc(ln)}</text>')
+        y += 33
+    y += 2
+    for ln in sub:
+        out.append(f'<text x="{x0}" y="{y}" font-size="14" fill="#555">{esc(ln)}</text>')
+        y += 20
+    y += 12
+    out.append(f'<text x="{x0}" y="{y}" font-size="11" font-weight="600" fill="{DECK_INK}" style="{MONO}">read &#8599;</text>')
+    if rest:
+        y += 34
+        out.append(f'<path d="M{x0} {y}H{x1}" stroke="{DECK_INK}" stroke-width="0.6"/>')
+        out.append(f'<text x="{x0}" y="{y + 18}" font-size="9" letter-spacing="1.6" fill="{FAINT}" style="{MONO}">EARLIER</text>')
+        y += 18
+        for p in rest:
+            y += 26
+            t = p["title"] if len(p["title"]) <= 50 else p["title"][:49].rstrip() + "…"
+            out.append(f'<text x="{x0}" y="{y}" font-size="14.5" fill="{DECK_INK}">{esc(t)}</text>')
+            out.append(f'<text x="{x1}" y="{y}" text-anchor="end" font-size="10" fill="{DECK_INK}" fill-opacity="0.55" style="{MONO}">{esc(dt.date.fromisoformat(p["date"]).strftime("%b %Y").lower())}</text>')
+    out.append(f'<text x="{x0}" y="{H - 26}" font-size="10" letter-spacing="0.6" fill="{FAINT}" style="{MONO}">fig. 2 · the cafe</text>')
     css = mono_css() + ".cl{font-family:M,ui-monospace,monospace;font-size:9.5px;font-weight:600;letter-spacing:.4px;fill:#0a0a0b}.dm{font-family:M,ui-monospace,monospace;font-size:10px;fill:#0a0a0b;fill-opacity:.75}"
     return svg_doc(W, H, "".join(out), css=css, title="writing: " + "; ".join(p["title"] for p in posts))
 
