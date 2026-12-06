@@ -175,7 +175,7 @@ def scene(n_posts):
                 s.line(P(x, y, 0), P(x, y + 0.07, 0), "faint", 0.4)
             x += 0.2
     # the arched window, its glazing bars, the street in it
-    wx0, wx1, wy0, wy1 = 4.2, 5.2, 0.85, 1.75
+    wx0, wx1, wy0, wy1 = 4.0, 4.98, 0.85, 1.75
     wr = (wx1 - wx0) / 2
     arch = lambda r_, y_: [P(wx0 + wr - r_ * math.cos(math.pi * i / 40), y_ + r_ * math.sin(math.pi * i / 40), 0) for i in range(41)]
     outer = [P(wx0 - 0.08, wy0 - 0.04, 0)] + arch(wr + 0.08, wy1) + [P(wx1 + 0.08, wy0 - 0.04, 0)]
@@ -195,7 +195,7 @@ def scene(n_posts):
     s.box(wx0 - 0.12, wx1 + 0.12, wy0 - 0.06, wy0, 0, 0.14)                                   # the sill
 
     # ---------- guide lines under everything solid: the lamps' cords and centres, their cones of light ----------
-    for x in (1.52, 2.62, 3.78):
+    for x in (1.45, 2.72, 3.86):
         z = 0.52
         s.line(P(x, 2.24, z), P(x, 2.56, z), "soft")
 
@@ -231,12 +231,12 @@ def scene(n_posts):
         s.face(pts, "ink", "hd" if k else None)                        # its cover
         mid_a = ((pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2)
         s.line(mid_a, (mid_a[0] + th * math.cos(lean) * 0.6, mid_a[1] + th * math.sin(lean) * 0.6), "faint")
-    for x in (2.76, 2.96):
+    for x in (2.88, 3.06):
         s.drum(x, 0.13, sy + 0.04, sy + 0.17, 0.06)
         h0, h1 = P(x + 0.06, sy + 0.14, 0.13), P(x + 0.06, sy + 0.07, 0.13)
         s.path(f"M{h0[0]:.1f} {h0[1]:.1f}c7 0 7 {h1[1] - h0[1]:.1f} 0 {h1[1] - h0[1]:.1f}", "ink")
     # a pot with a trailing plant, drawn the way an architect draws foliage
-    s.drum(3.08, 0.12, sy + 0.04, sy + 0.22, 0.08, 0.1)
+    s.drum(3.24, 0.12, sy + 0.04, sy + 0.22, 0.08, 0.1)
     def foliage(cx, cy, rx, ry, k=13, seed=0):
         pts = []
         for i in range(k + 1):
@@ -248,7 +248,7 @@ def scene(n_posts):
         for i in range(k // 2):
             t = 2 * math.pi * (i * 2 + 0.5) / k
             s.line((cx, cy), (cx + rx * 0.7 * math.cos(t), cy + ry * 0.7 * math.sin(t)), "faint", 0.5)
-    pc = P(3.08, sy + 0.3, 0.12)
+    pc = P(3.24, sy + 0.3, 0.12)
     foliage(pc[0], pc[1], 18, 12)
 
     # ---------- behind the counter, on its top: grinder, machine, stand, cup ----------
@@ -340,39 +340,42 @@ def scene(n_posts):
         s.drum(x, z, 0.74, 0.8, 0.2, w="ink")
 
     # ---------- a table for two at the window, a plant in the corner ----------
-    tx, tz = 4.62, 1.05
-    for cx_ in (tx - 0.42, tx + 0.42):                     # two chairs, side on
+    tx, tz = 4.92, 1.05
+    def chair(cx_):                                        # a chair, side on, its back away from the table
         cz_ = tz + 0.05
-        for dx in (-0.14, 0.14):
-            s.line(P(cx_ + dx, 0, cz_ + 0.14), P(cx_ + dx, 0.46, cz_ + 0.14), "soft")
-            s.line(P(cx_ + dx, 0, cz_ - 0.14), P(cx_ + dx, 0.46, cz_ - 0.14), "soft")
+        for dz in (-0.14, 0.14):                           # the far legs first, then the near ones
+            for dx in (-0.12, 0.12):
+                s.line(P(cx_ + dx, 0, cz_ + dz * 0.86), P(cx_ + dx, 0.46, cz_ + dz * 0.86), "soft")
         s.box(cx_ - 0.17, cx_ + 0.17, 0.46, 0.5, cz_ - 0.17, cz_ + 0.17, "ink")
         bxx = cx_ + (0.15 if cx_ > tx else -0.15)
         s.box(bxx - 0.02, bxx + 0.02, 0.5, 0.92, cz_ - 0.16, cz_ + 0.16, "ink")
-        s.line(P(bxx, 0.62, cz_ - 0.16), P(bxx, 0.62, cz_ + 0.16), "faint")
-        s.line(P(bxx, 0.78, cz_ - 0.16), P(bxx, 0.78, cz_ + 0.16), "faint")
+        s.line(P(bxx + 0.02, 0.62, cz_ - 0.16), P(bxx + 0.02, 0.62, cz_ + 0.16), "faint")
+        s.line(P(bxx + 0.02, 0.78, cz_ - 0.16), P(bxx + 0.02, 0.78, cz_ + 0.16), "faint")
+    chair(tx - 0.46)                                       # the far chair, behind the table
     s.centre(P(tx, -0.02, tz), P(tx, 0.75, tz))
-    s.drum(tx, tz, 0, 0.02, 0.22)
+    s.drum(tx, tz, 0, 0.02, 0.17)
     s.drum(tx, tz, 0.02, 0.72, 0.03)
     s.drum(tx, tz, 0.72, 0.76, 0.36)
     for k, (hx, hz, ang, th, ht) in enumerate(((0.14, 0.1, 0.1, 0.04, None), (0.125, 0.09, -0.22, 0.035, "hd"), (0.13, 0.095, 0.32, 0.03, None), (0.11, 0.08, -0.05, 0.028, "hl"))):
         y = 0.76 + sum(t for _, _, _, t, _ in ((0.14, 0.1, 0.1, 0.04, None), (0.125, 0.09, -0.22, 0.035, "hd"), (0.13, 0.095, 0.32, 0.03, None))[:k])
         s.tbox(tx - 0.08 + 0.01 * k, tz - 0.02, y, y + th, hx, hz, ang, "ink" if k == 0 else "soft", ht)
     s.drum(tx + 0.18, tz + 0.05, 0.76, 0.86, 0.045, 0.055)
+    chair(tx + 0.46)                                       # the near chair, in front of it
     # the fig in the corner
-    s.drum(5.42, 0.32, 0, 0.36, 0.11, 0.14)
-    s.line(P(5.42, 0.36, 0.32), P(5.42, 1.28, 0.32), "soft")
-    s.line(P(5.42, 0.95, 0.32), P(5.33, 1.08, 0.32), "soft")
-    s.line(P(5.42, 1.02, 0.32), P(5.5, 1.14, 0.32), "soft")
-    for (fx, fy, r) in ((5.4, 1.42, 21), (5.31, 1.14, 17), (5.52, 1.2, 16), (5.42, 0.9, 13)):
-        c = P(fx, fy, 0.32)
+    FX, FZ = 5.42, 0.2
+    s.drum(FX, FZ, 0, 0.36, 0.11, 0.14)
+    s.line(P(FX, 0.36, FZ), P(FX, 1.28, FZ), "soft")
+    s.line(P(FX, 0.95, FZ), P(FX - 0.08, 1.08, FZ), "soft")
+    s.line(P(FX, 1.02, FZ), P(FX + 0.08, 1.14, FZ), "soft")
+    for (fx, fy, r) in ((FX, 1.42, 19), (FX - 0.09, 1.15, 15), (FX + 0.07, 1.2, 14), (FX, 0.92, 12)):
+        c = P(fx, fy, FZ)
         foliage(c[0], c[1], r, r * 0.8, k=11)
 
     # ---------- the lamps over the counter ----------
     s.box(1.0, 4.2, 2.56, 2.66, 0.46, 0.58, "ink")             # the beam they hang from
-    for x in (1.52, 2.62, 3.78):
+    for x in (1.45, 2.72, 3.86):
         s.drum(x, 0.52, 2.54, 2.56, 0.04, cap=False)
-    lamps = (1.52, 2.62, 3.78)
+    lamps = (1.45, 2.72, 3.86)
     for x in lamps:
         z = 0.52
         bulb = P(x, 2.05, z)
@@ -408,6 +411,4 @@ def scene(n_posts):
     s.callout(g, (OX - 40, g[1] - 14), "grinder", "end")
     oc = P(0.45, 0.5, cz1)
     s.callout(oc, (OX - 40, oc[1] + 30), "oak counter", "end")
-    ws = P(wx0 + wr, wy1 + wr + 0.08, 0)
-    s.callout(ws, (ws[0] - 30, 52), "window seat", "end")
     return defs() + "".join(s.out), steam
