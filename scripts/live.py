@@ -182,6 +182,14 @@ def fetch_writing():
     return posts[:6]
 
 
+# three lines from "Core Values", the piece pinned to the top of /thoughts on adarshthoduvakkal.com
+CORE_VALUES = [
+    "Cynicism is easy, optimism is hard.",
+    "A fear of doing something new is a reason to do it.",
+    "Almost nothing is a true zero-sum game.",
+]
+
+
 def writing_svg(posts):
     """The writing beside a cafe drawn as a blueprint: the posts in a schedule on
     the left, the counter, its shelf and the window seat on the right."""
@@ -232,16 +240,16 @@ def writing_svg(posts):
         y += 20
     y += 12
     out.append(f'<text x="{x0}" y="{y}" font-size="11" font-weight="600" fill="{DECK_INK}" style="{MONO}">read &#8599;</text>')
-    if rest:
-        y += 34
-        out.append(f'<path d="M{x0} {y}H{x1}" stroke="{DECK_INK}" stroke-width="0.6"/>')
-        out.append(f'<text x="{x0}" y="{y + 18}" font-size="9" letter-spacing="1.6" fill="{FAINT}" style="{MONO}">EARLIER</text>')
-        y += 18
-        for p in rest:
-            y += 26
-            t = p["title"] if len(p["title"]) <= 50 else p["title"][:49].rstrip() + "…"
-            out.append(f'<text x="{x0}" y="{y}" font-size="14.5" fill="{DECK_INK}">{esc(t)}</text>')
-            out.append(f'<text x="{x1}" y="{y}" text-anchor="end" font-size="10" fill="{DECK_INK}" fill-opacity="0.55" style="{MONO}">{esc(dt.date.fromisoformat(p["date"]).strftime("%b %Y").lower())}</text>')
+    # the pinned piece on the site, three of its lines in his words
+    y += 34
+    out.append(f'<path d="M{x0} {y}H{x1}" stroke="{DECK_INK}" stroke-width="0.6"/>')
+    out.append(f'<text x="{x0}" y="{y + 18}" font-size="9" letter-spacing="1.6" fill="{FAINT}" style="{MONO}">CORE VALUES</text>')
+    out.append(f'<text x="{x1}" y="{y + 18}" text-anchor="end" font-size="9.5" fill="{FAINT}" style="{MONO}">pinned · adarshthoduvakkal.com/thoughts</text>')
+    y += 22
+    for v in CORE_VALUES:
+        y += 22
+        out.append(f'<text x="{x0}" y="{y}" font-size="11" fill="{DECK_INK}" fill-opacity="0.45" style="{MONO}">&#8212;</text>')
+        out.append(f'<text x="{x0 + 22}" y="{y}" font-size="14" fill="{DECK_INK}">{esc(v)}</text>')
     out.append(f'<text x="{x0}" y="{H - 26}" font-size="10" letter-spacing="0.6" fill="{FAINT}" style="{MONO}">fig. 2 · the cafe</text>')
     css = mono_css() + ".cl{font-family:M,ui-monospace,monospace;font-size:9.5px;font-weight:600;letter-spacing:.4px;fill:#0a0a0b}.dm{font-family:M,ui-monospace,monospace;font-size:10px;fill:#0a0a0b;fill-opacity:.75}"
     return svg_doc(W, H, "".join(out), css=css, title="writing: " + "; ".join(p["title"] for p in posts))
