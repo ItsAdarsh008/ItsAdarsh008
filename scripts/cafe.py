@@ -55,15 +55,49 @@ class Sheet:
 
     # ---------- solids ----------
     def box(self, x0, x1, y0, y1, z0, z1, w="ink", top=True, hatch=None, front_kids=None, top_kids=None):
-        """Top, front (+z) and left (-x) are the faces that look at you."""
-        self.face([P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], w, hatch.get("left") if hatch else None)
-        self.face([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], w, hatch.get("front") if hatch else None)
+        """The faces that look at you: right (+x), front (+z) and top."""
+        h = hatch or {}
+        self.face([P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1)], w, h.get("right"))
+        self.face([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], w, h.get("front"))
         if front_kids:
             front_kids(self)
         if top:
-            self.face([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], w, hatch.get("top") if hatch else None)
+            self.face([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], w, h.get("top"))
             if top_kids:
                 top_kids(self)
+
+    def tbox(self, cx, cz, y0, y1, hx, hz, ang, w="ink", hatch=None, pages=True, tilt=0.0):
+        """A box turned ang about its vertical axis (and tipped by tilt about its own long edge):
+        a book lying, or leaning. Faces are drawn when they turn toward you."""
+        c, si = math.cos(ang), math.sin(ang)
+        def at(u, v, t):
+            # u along the length, t through the height, v across; tilt lifts one long edge
+            yy = y0 + t * math.cos(tilt) + (v + hz) * math.sin(tilt)
+            vv = v * math.cos(tilt) - t * math.sin(tilt)
+            return P(cx + u * c - vv * si, yy, cz + u * si + vv * c)
+        hgt = y1 - y0
+        corners = {(a, b, d): at(a * hx, b * hz, d * hgt) for a in (-1, 1) for b in (-1, 1) for d in (0, 1)}
+        V = (1.0, 0.92, 2.32)
+        def nrm(dx, dy, dz):
+            return dx * V[0] + dy * V[1] + dz * V[2]
+        ct, st = math.cos(tilt), math.sin(tilt)
+        faces = [
+            ((c, 0, si), [(1, -1, 0), (1, 1, 0), (1, 1, 1), (1, -1, 1)], "end"),
+            ((-c, 0, -si), [(-1, 1, 0), (-1, -1, 0), (-1, -1, 1), (-1, 1, 1)], "end"),
+            ((-si * ct, st, c * ct), [(-1, 1, 0), (1, 1, 0), (1, 1, 1), (-1, 1, 1)], "spine"),
+            ((si * ct, -st, -c * ct), [(1, -1, 0), (-1, -1, 0), (-1, -1, 1), (1, -1, 1)], "fore"),
+            ((si * st, ct, -c * st), [(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)], "top"),
+        ]
+        for n, idx, kind in faces:
+            if nrm(*n) <= 0:
+                continue
+            pts = [corners[k] for k in idx]
+            self.face(pts, w, hatch if kind == "spine" else None)
+            if pages and kind in ("end", "fore"):          # the page block, a few lines along it
+                for f in (0.3, 0.55, 0.8):
+                    a = (pts[0][0] + (pts[3][0] - pts[0][0]) * f, pts[0][1] + (pts[3][1] - pts[0][1]) * f)
+                    b = (pts[1][0] + (pts[2][0] - pts[1][0]) * f, pts[1][1] + (pts[2][1] - pts[1][1]) * f)
+                    self.line(a, b, "faint", 0.6)
 
     def ring(self, cx, y, cz, r, n=64):
         return [P(cx + r * math.cos(t), y, cz + r * math.sin(t)) for t in (2 * math.pi * i / n for i in range(n))]
@@ -123,13 +157,13 @@ def scene(n_posts):
         z = D * k / 14
         s.line(P(0, 0, z), P(L, 0, z), "faint", 0.55)
     s.face([P(0, -0.1, D), P(L, -0.1, D), P(L, 0, D), P(0, 0, D)], "ink", "hc")
-    s.face([P(0, -0.1, 0), P(0, -0.1, D), P(0, 0, D), P(0, 0, 0)], "ink", "hc")
+    s.face([P(L, -0.1, D), P(L, -0.1, 0), P(L, 0, 0), P(L, 0, D)], "ink", "hc")
 
     # ---------- the back wall: its face, its cut top and end ----------
     T = 0.14
     s.face([P(0, 0, 0), P(L, 0, 0), P(L, HW, 0), P(0, HW, 0)], "ink")
     s.face([P(0, HW, -T), P(L, HW, -T), P(L, HW, 0), P(0, HW, 0)], "ink", "hc")
-    s.face([P(0, 0, -T), P(0, 0, 0), P(0, HW, 0), P(0, HW, -T)], "ink", "hc")
+    s.face([P(L, 0, 0), P(L, 0, -T), P(L, HW, -T), P(L, HW, 0)], "ink", "hc")
     # a band of tile behind the counter
     for k in range(9):
         y = 1.08 + k * 0.07
@@ -153,7 +187,11 @@ def scene(n_posts):
     for k in range(5):          # light across the glass
         a = P(wx0 + 0.12 + k * 0.07, wy1 + 0.05 - k * 0.05, 0)
         s.line(a, (a[0] + 16, a[1] - 18), "faint", 0.6)
-    s.path(fmt([P(wx0 + 0.05, wy0 + 0.2, 0), P(wx0 + 0.25, wy0 + 0.2, 0), P(wx0 + 0.25, wy0 + 0.38, 0), P(wx0 + 0.36, wy0 + 0.46, 0), P(wx0 + 0.47, wy0 + 0.38, 0), P(wx0 + 0.47, wy0 + 0.2, 0)], False), "faint", op=0.7)
+    sky = [(0.0, 0.16), (0.12, 0.16), (0.12, 0.3), (0.26, 0.3), (0.26, 0.22), (0.36, 0.22), (0.36, 0.4), (0.44, 0.4), (0.44, 0.18),
+           (0.6, 0.18), (0.6, 0.34), (0.7, 0.34), (0.7, 0.26), (0.84, 0.26), (0.84, 0.14), (1.0, 0.14)]
+    s.path(fmt([P(wx0 + u, wy0 + v, 0) for u, v in sky], False), "faint", op=0.75)
+    for u in (0.16, 0.2, 0.3, 0.39, 0.64, 0.75, 0.79):
+        s.path(fmt([P(wx0 + u, wy0 + 0.09, 0), P(wx0 + u + 0.025, wy0 + 0.09, 0), P(wx0 + u + 0.025, wy0 + 0.12, 0), P(wx0 + u, wy0 + 0.12, 0)]), "faint", op=0.6)
     s.box(wx0 - 0.12, wx1 + 0.12, wy0 - 0.06, wy0, 0, 0.14)                                   # the sill
 
     # ---------- the shelf: jars of beans, a run of books, cups ----------
@@ -174,8 +212,20 @@ def scene(n_posts):
         shelf_books.append(bx)
         bx += bw + 0.01
     books_x = (1.5, bx - 0.01)
-    # one leaning on the run
-    s.face([P(bx + 0.02, sy + 0.04, 0.22), P(bx + 0.07, sy + 0.04, 0.22), P(bx + 0.25, sy + 0.32, 0.22), P(bx + 0.2, sy + 0.35, 0.22)], "ink")
+    # two leaning on the run, a third lying across the shelf beside them
+    s.tbox(bx + 0.33, 0.13, sy + 0.04, sy + 0.08, 0.15, 0.1, 0.18, "ink")
+    s.tbox(bx + 0.31, 0.13, sy + 0.08, sy + 0.115, 0.13, 0.085, -0.12, "ink", "hd")
+    for k, (lean, dx) in enumerate(((0.5, 0.0), (0.38, 0.07))):
+        bot = P(bx + 0.02 + dx, sy + 0.04, 0.22)
+        hgt, th = (0.3 - 0.03 * k) * S, 0.05 * S
+        top_ = (bot[0] + hgt * math.sin(lean), bot[1] - hgt * math.cos(lean))
+        pts = [bot, (bot[0] + th * math.cos(lean), bot[1] + th * math.sin(lean)),
+               (top_[0] + th * math.cos(lean), top_[1] + th * math.sin(lean)), top_]
+        back = [(x - 0.17 * EZ[0] * 0.6, y - 0.17 * EZ[1] * 0.6) for x, y in pts]
+        s.face([pts[3], back[3], back[2], pts[2]], "ink")          # its top edge
+        s.face(pts, "ink", "hd" if k else None)                        # its cover
+        mid_a = ((pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2)
+        s.line(mid_a, (mid_a[0] + th * math.cos(lean) * 0.6, mid_a[1] + th * math.sin(lean) * 0.6), "faint")
     for x in (2.76, 2.96):
         s.drum(x, 0.13, sy + 0.04, sy + 0.17, 0.06)
         h0, h1 = P(x + 0.06, sy + 0.14, 0.13), P(x + 0.06, sy + 0.07, 0.13)
@@ -203,10 +253,11 @@ def scene(n_posts):
     s.box(0.42, 3.78, CT - 0.05, CT, cz0 - 0.06, cz1 + 0.06, "ink")
     # grinder: a body, a hopper of beans
     s.box(0.62, 0.84, CT, CT + 0.34, 0.32, 0.5, front_kids=lambda sh: (sh.path(fmt(sh.ring(0, 0, 0, 0)[:1], False)), None))
-    s.drum(0.73, 0.41, CT + 0.34, CT + 0.6, 0.06, 0.12, hatch=None)
-    for k in range(7):
-        a = P(0.69 + (k % 4) * 0.03, CT + 0.5 + (k // 4) * 0.04, 0.45)
-        s.out.append(f'<ellipse cx="{a[0]:.1f}" cy="{a[1]:.1f}" rx="2" ry="1.3" fill="none" stroke="{INK}" stroke-width="0.4"/>')
+    s.drum(0.73, 0.41, CT + 0.34, CT + 0.6, 0.06, 0.12, open_top=True)
+    for k in range(11):
+        t, r_ = 2.4 * k, 0.025 + 0.07 * ((k * 37) % 11) / 11
+        a = P(0.73 + r_ * math.cos(t), CT + 0.585, 0.41 + r_ * math.sin(t))
+        s.out.append(f'<ellipse cx="{a[0]:.1f}" cy="{a[1]:.1f}" rx="1.9" ry="1.2" fill="{FACE}" stroke="{INK}" stroke-width="0.45"/>')
     s.line(P(0.68, CT + 0.12, 0.5), P(0.78, CT + 0.12, 0.5), "soft")
     # the espresso machine
     mx0, mx1, mz0, mz1, mh = 1.05, 1.95, 0.3, 0.66, 0.46
@@ -268,7 +319,6 @@ def scene(n_posts):
         sh.line(P(0.42, 0.1, cz1), P(3.78, 0.1, cz1), "soft")
     s.box(0.45, 3.75, 0.0, CT - 0.05, cz0, cz1, "ink", top=False, front_kids=slats)
     s.box(0.42, 3.78, CT - 0.05, CT, cz1, cz1 + 0.06, "ink", top=False)
-    s.face([P(0.42, CT - 0.05, cz0 - 0.06), P(0.42, CT - 0.05, cz1 + 0.06), P(0.42, CT, cz1 + 0.06), P(0.42, CT, cz0 - 0.06)], "ink", "hc")
 
     # ---------- the stools along the front ----------
     stools = (1.15, 1.95, 2.75)
@@ -295,16 +345,18 @@ def scene(n_posts):
     s.drum(tx, tz, 0, 0.02, 0.22)
     s.drum(tx, tz, 0.02, 0.72, 0.03)
     s.drum(tx, tz, 0.72, 0.76, 0.36)
-    for k, (bw, ht) in enumerate(((0.26, None), (0.22, "hd"), (0.24, None))):      # a stack of books on it
-        y = 0.76 + k * 0.035
-        s.box(tx - 0.2, tx - 0.2 + bw, y, y + 0.035, tz - 0.12, tz + 0.06, "soft", hatch={"front": ht} if ht else None)
+    for k, (hx, hz, ang, th, ht) in enumerate(((0.14, 0.1, 0.1, 0.04, None), (0.125, 0.09, -0.22, 0.035, "hd"), (0.13, 0.095, 0.32, 0.03, None), (0.11, 0.08, -0.05, 0.028, "hl"))):
+        y = 0.76 + sum(t for _, _, _, t, _ in ((0.14, 0.1, 0.1, 0.04, None), (0.125, 0.09, -0.22, 0.035, "hd"), (0.13, 0.095, 0.32, 0.03, None))[:k])
+        s.tbox(tx - 0.08 + 0.01 * k, tz - 0.02, y, y + th, hx, hz, ang, "ink" if k == 0 else "soft", ht)
     s.drum(tx + 0.18, tz + 0.05, 0.76, 0.86, 0.045, 0.055)
     s.centre(P(tx, -0.02, tz), P(tx, 0.95, tz))
     steam.append(P(tx + 0.18, 0.89, tz + 0.05))
     # the fig in the corner
     s.drum(5.42, 0.32, 0, 0.36, 0.11, 0.14)
-    s.line(P(5.42, 0.36, 0.32), P(5.42, 1.0, 0.32), "soft")
-    for (fx, fy, r) in ((5.42, 1.4, 22), (5.3, 1.15, 18), (5.52, 1.2, 17), (5.4, 0.92, 15)):
+    s.line(P(5.42, 0.36, 0.32), P(5.42, 1.28, 0.32), "soft")
+    s.line(P(5.42, 0.95, 0.32), P(5.33, 1.08, 0.32), "soft")
+    s.line(P(5.42, 1.02, 0.32), P(5.5, 1.14, 0.32), "soft")
+    for (fx, fy, r) in ((5.4, 1.42, 21), (5.31, 1.14, 17), (5.52, 1.2, 16), (5.42, 0.9, 13)):
         c = P(fx, fy, 0.32)
         foliage(c[0], c[1], r, r * 0.8, k=11)
 
@@ -312,16 +364,17 @@ def scene(n_posts):
     lamps = (1.52, 2.62, 3.78)
     for x in lamps:
         z = 0.52
-        s.drum(x, z, 2.2, 2.24, 0.03)
-        s.drum(x, z, 2.06, 2.2, 0.16, 0.05, w="ink", cap=True)
-        bulb = P(x, 2.04, z)
-        s.out.append(f'<circle cx="{bulb[0]:.1f}" cy="{bulb[1]:.1f}" r="4.5" fill="{FACE}" stroke="{INK}" stroke-width="{LW["soft"]}"/>')
         s.centre(P(x, 1.96, z), P(x, 2.5, z))
         s.line(P(x, 2.24, z), (P(x, 2.24, z)[0], -2), "faint", 0.7)
-        for k in range(-2, 3):                       # the throw of light, as a drafter shows a lamp's beam
-            a = P(x + k * 0.06, 2.0, z)
-            b = P(x + k * 0.2, 1.58, z)
-            s.line(a, b, "faint", 0.45, "2 3")
+        # the cone of light, from the rim's two sides down to where it meets the counter
+        ts = math.atan2(EZ[0], EX[0])
+        for a_ in (ts, ts + math.pi):
+            ux, uz = math.cos(a_), math.sin(a_)
+            s.line(P(x + 0.16 * ux, 2.06, z + 0.16 * uz), P(x + 0.5 * ux, CT + 0.48, z + 0.5 * uz), "faint", 0.5, "1.5 3")
+        bulb = P(x, 2.05, z)
+        s.out.append(f'<circle cx="{bulb[0]:.1f}" cy="{bulb[1]:.1f}" r="4.2" fill="{FACE}" stroke="{INK}" stroke-width="{LW["soft"]}"/>')
+        s.drum(x, z, 2.2, 2.24, 0.03)
+        s.drum(x, z, 2.06, 2.2, 0.16, 0.05, w="ink", cap=True)
 
     # ---------- the one dimension, and the named parts ----------
     # the run of books on the shelf is dimensioned as what it is: the essays
