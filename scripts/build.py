@@ -374,12 +374,11 @@ def parts_strip():
             g.append(f'<line x1="{cx0:.1f}" y1="{ty0 + 6}" x2="{cx0:.1f}" y2="{ty1 - 6}" stroke="{DECK_INK}" stroke-width="1.4"/>')
             g.append(f'<line x1="{cx0 + 5:.1f}" y1="{ty0 + 6}" x2="{cx0 + 5:.1f}" y2="{ty1 - 6}" stroke="{DECK_INK}" stroke-opacity="0.3"/>')
         g.append(f'<rect x="{cx0 + (5 if i else 0):.1f}" y="{ty0 + 6}" width="{cw - (5 if i else 0):.1f}" height="9" fill="url(#lip)" fill-opacity="0.5"/>')
-        # the real thing, from its repo, set in the compartment like a print in a tray
-        jpg = base64.b64encode(open(os.path.join(ROOT, "scripts", "parts", f"{key}.jpg"), "rb").read()).decode()
-        px, py, pw, ph = cx0 + 14, ty0 + 22, cw - 28, 188
-        g.append(f'<clipPath id="cp{i}"><rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="{ph}" rx="4"/></clipPath>')
-        g.append(f'<image href="data:image/jpeg;base64,{jpg}" x="{px:.1f}" y="{py}" width="{pw:.1f}" height="{ph}" preserveAspectRatio="xMidYMid slice" clip-path="url(#cp{i})"/>')
-        g.append(f'<rect x="{px:.1f}" y="{py}" width="{pw:.1f}" height="{ph}" rx="4" fill="none" stroke="{DECK_INK}" stroke-opacity="0.5"/>')
+        # its blueprint, drawn from the real thing in its repo
+        doc = json.load(open(os.path.join(ROOT, "scripts", "blueprint", "out", f"part_{key}.json")))
+        art = min(cw - 40, 196)
+        g.append(f'<svg x="{cx0 + (cw - art) / 2:.1f}" y="{ty0 + 14}" width="{art:.0f}" height="{art:.0f}" viewBox="0 0 200 200" style="color:{DECK_INK}" overflow="visible">'
+                 + doc["statics"].split("<g stroke")[0] + doc["rest"] + "</svg>")
         # its tag
         ty = ty1 - 50
         g.append(f'<rect x="{cx0 + 14:.1f}" y="{ty}" width="{cw - 28:.1f}" height="36" rx="4" fill="#fbfbfb" stroke="{DECK_INK}" stroke-opacity="0.35"/>')

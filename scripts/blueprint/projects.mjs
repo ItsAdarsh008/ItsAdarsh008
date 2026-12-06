@@ -440,59 +440,97 @@ function robotArm() {
 
 // ---------- the parts drawer ----------
 
+// things lying on a top face: drawn in the face's own plane, then stood up
+const onTop = (pts2, y, opts) => turn(flat(pts2, y, opts));
+const line2 = (pts, z, line = "soft") => ({ mark: pts.map(([x, y]) => [x, y, z]), line });
+
 function partRemotion() {
-  // a frame of video on its timeline: the screen, a play mark, the clips below
-  const out = box(0, 0.25, 0, 0.9, 0.5, 0.04, {
-    front: { tone: 0.04, line: "bold", kids: [flat([[-0.12, 0.06], [0.2, 0.25], [-0.12, 0.44]], 0.042, { tone: 0.9, line: "ink" })] },
-    rest: { tone: 0.5, line: "bold" },
+  // the repo's demo: a bar chart race in a frame of video, its clips on the timeline below
+  const bars = [0.9, 0.84, 0.36, 0.33, 0.28, 0.24, 0.2, 0.17, 0.13, 0.1];
+  const kids = [line2([[-0.7, 0.66], [-0.3, 0.66]], 0.042, "ink")];
+  bars.forEach((w, i) => {
+    const y = 0.56 - i * 0.064;
+    kids.push(flat(rectPts(-0.42 + w * 0.6, y, w * 0.6, 0.026), 0.042, { tone: i < 2 ? 0.75 : 0.25, line: "ink" }));
   });
+  kids.push(line2([[-0.44, 0.6], [-0.44, -0.08]], 0.042, "ink"));
+  const out = box(0, 0.25, 0, 0.9, 0.5, 0.04, { front: { tone: 0.04, line: "bold", kids }, rest: { tone: 0.5, line: "bold" } });
   [[-0.9, -0.15], [-0.1, 0.45], [0.55, 0.9]].forEach(([x0, x1], i) => out.push(...box((x0 + x1) / 2, -0.48, 0, (x1 - x0) / 2 - 0.02, 0.08, 0.04, { front: { tone: i === 1 ? 0.85 : 0.1, line: "ink" }, rest: { tone: 0.5, line: "soft" } })));
   out.push({ mark: [[0.3, -0.62, 0.05], [0.3, 0.82, 0.05]], line: "ink", always: true });
   return out;
 }
 
 function partLook() {
-  // a magnifying glass: the lens in its rim, the handle off at an angle
-  const b = build();
-  const out = [];
-  const rim = prism(circlePts(0, 0, 0.62, 48), -0.06, 0.06, { front: { tone: 0.04, line: "bold" }, back: { tone: 0.04, line: "ink" }, walls: { tone: 0.5, line: null } });
-  out.push(...rim.map((f) => (f.line === null ? { ...f, inside: true } : f)).map((f, i) => (i === 0 ? { ...f, kids: [{ mark: circlePts(0, 0, 0.5, 48).concat([[0.5, 0]]).map(([x, y]) => [x, y, 0.062]), line: "soft" }, { mark: [[-0.28, 0.2, 0.062], [-0.1, 0.36, 0.062]], line: "faint" }] } : f)));
-  const handle = box(0.95, 0, 0, 0.36, 0.08, 0.07, { rest: { tone: 0.85, line: "ink" }, front: { tone: 0.85, line: "bold" } });
-  out.push(...handle.map((f) => turn(f, rotZ(-0.8, [0, 0]))));
-  void b;
-  return out;
+  // one of its case studies: the osmanthus tea ad, a poster with the cup, the name, the sprigs
+  const z = 0.027;
+  const cup = [[-0.16, -0.5], [0.16, -0.5], [0.22, 0.12], [-0.22, 0.12]];
+  const kids = [
+    line2([[-0.3, 0.62], [0.3, 0.62]], z, "ink"),
+    line2([[-0.1, 0.54], [0.1, 0.54]], z, "faint"),
+    flat(cup, z, { tone: 0.06, line: "ink" }),
+    flat([[-0.19, -0.18], [0.19, -0.18], [0.2, -0.06], [-0.2, -0.06]], z, { tone: 0.85, line: "ink" }),
+    flat([...circlePts(0, 0.12, 0.25, 32).filter(([, y]) => y >= 0.12)], z, { tone: 0.02, line: "ink" }),
+    flat(rectPts(0, 0.13, 0.27, 0.02), z, { tone: 0.3, line: "ink" }),
+    line2([[0.04, 0.3], [0.16, 0.5]], z, "bold"),
+    flat(rectPts(0, -0.66, 0.6, 0.12), z, { tone: 0.8, line: "ink" }),
+  ];
+  for (const [x, y] of [[-0.5, 0.1], [-0.42, 0.02], [-0.34, -0.06], [0.36, -0.34], [0.44, -0.26], [0.5, -0.42]]) kids.push(flat(circlePts(x, y, 0.025, 8), z, { tone: 0.6, line: "soft" }));
+  kids.push(line2([[-0.6, 0.16], [-0.28, -0.1]], z, "faint"), line2([[0.3, -0.4], [0.6, -0.24]], z, "faint"));
+  return box(0, 0, 0, 0.6, 0.78, 0.025, { front: { tone: 0.03, line: "bold", kids }, rest: { tone: 0.5, line: "bold" } });
 }
 
 function partHonk() {
-  // two weekly schedules laid over each other, the shared hours hatched
-  const out = [];
-  const sheet = (dx, dy, z) => box(dx, dy, z, 0.62, 0.72, 0.012, {
-    front: { tone: 0.03, line: "bold", kids: [1, 2, 3, 4].map((k) => ({ mark: [[dx - 0.62 + k * 0.248, dy - 0.72, z + 0.013], [dx - 0.62 + k * 0.248, dy + 0.72, z + 0.013]], line: "faint" })) },
-    rest: { tone: 0.3, line: "soft" },
-  });
-  out.push(...sheet(-0.22, 0.12, 0), ...sheet(0.22, -0.12, 0.05));
-  for (const [x, y, h] of [[0.0, 0.3, 0.16], [0.25, -0.1, 0.22], [-0.25, -0.3, 0.12]]) out.push(flat(rectPts(x, y, 0.1, h), 0.064, { tone: 0.9, line: "ink" }));
-  return out;
+  // its home screen: a browser window, the week grid, the classes that overlap
+  const z = 0.032;
+  const kids = [line2([[-0.9, 0.5], [0.9, 0.5]], z, "ink")];
+  for (const x of [-0.82, -0.74, -0.66]) kids.push(flat(circlePts(x, 0.56, 0.022, 10), z, { tone: 0.3, line: "soft" }));
+  kids.push(flat(roundPts(0, 0.36, 0.8, 0.07, 0.02, 4), z, { tone: 0.15, line: "ink" }));
+  const days = 5, x0 = -0.8, cw = 0.32;
+  kids.push(line2([[x0, 0.2], [x0 + days * cw, 0.2]], z, "soft"));
+  for (let d = 0; d <= days; d++) kids.push(line2([[x0 + d * cw, 0.26], [x0 + d * cw, -0.56]], z, "faint"));
+  const blocks = [[0, 0.06, 0.12, 0.35], [2, 0.06, 0.12, 0.35], [4, 0.06, 0.12, 0.35], [1, -0.16, 0.1, 0.8], [3, -0.16, 0.1, 0.8], [0, -0.42, 0.09, 0.5], [2, -0.42, 0.09, 0.5]];
+  for (const [d, y, h, t] of blocks) kids.push(flat(roundPts(x0 + d * cw + cw / 2, y, cw / 2 - 0.035, h, 0.015, 3), z, { tone: t, line: "ink" }));
+  return box(0, 0, 0, 0.9, 0.62, 0.03, { front: { tone: 0.03, line: "bold", kids }, rest: { tone: 0.5, line: "bold" } });
 }
 
 function partCard() {
-  // the business card: a pcb, its antenna etched round the edge, the chip, the led
-  const coil = [0, 1, 2, 3].map((k) => ({ mark: roundPts(0, 0, 0.88 - k * 0.06, 0.5 - k * 0.06, 0.06, 4).concat([roundPts(0, 0, 0.88 - k * 0.06, 0.5 - k * 0.06, 0.06, 4)[0]]).map(([x, y]) => [x, y, 0.032]), line: k === 0 ? "ink" : "soft" }));
-  return prism(roundPts(0, 0, 0.95, 0.56, 0.06, 4), -0.03, 0.03, {
-    front: { tone: 0.06, line: "bold" },
-    back: { tone: 0.3, line: "ink" },
-    walls: { tone: 0.5, line: "ink" },
-    kids: [...coil, flat(rectPts(0.1, -0.02, 0.12, 0.12), 0.034, { tone: 0.92, line: "ink" }), flat(circlePts(-0.42, -0.1, 0.05, 12), 0.034, { tone: 0.85, line: "soft" })],
-  });
+  // the card as printed: name and line top left, the moon, the links panel, the lit skyline
+  const z = 0.032;
+  const kids = [
+    line2([[-0.82, 0.4], [-0.22, 0.4]], z, "bold"),
+    line2([[-0.82, 0.28], [-0.42, 0.28]], z, "soft"),
+    flat(circlePts(0.8, 0.42, 0.06, 18), z, { tone: 0.15, line: "ink" }),
+    flat(roundPts(-0.42, -0.24, 0.42, 0.24, 0.04, 4), z, { tone: 0.08, line: "ink" }),
+  ];
+  for (const y of [-0.08, -0.24, -0.4]) kids.push(flat(circlePts(-0.74, y, 0.035, 12), z, { tone: 0.4, line: "soft" }), line2([[-0.66, y], [-0.14, y]], z, "faint"));
+  const town = [[0.12, 0.06, 0.2], [0.24, 0.05, 0.38], [0.36, 0.06, 0.1], [0.48, 0.05, 0.3], [0.6, 0.06, 0.46], [0.72, 0.05, 0.24], [0.84, 0.06, 0.34]];
+  for (const [x, w, h] of town) {
+    kids.push(flat([[x - w, -0.56], [x + w, -0.56], [x + w, -0.56 + h], [x - w, -0.56 + h]], z, { tone: 0.04, line: "soft" }));
+    for (let y = -0.5; y < -0.58 + h; y += 0.07) kids.push(flat(rectPts(x, y, w * 0.45, 0.012), z + 0.001, { tone: 0.7, line: null }));
+  }
+  return prism(roundPts(0, 0, 0.95, 0.6, 0.06, 4), -0.03, 0.03, { front: { tone: 0.06, line: "bold" }, back: { tone: 0.3, line: "ink" }, walls: { tone: 0.5, line: "ink" }, kids });
 }
 
 function partPad() {
-  // the macropad: eight keys in two rows, the knob, the little screen, all sitting on its top
-  const on = [];
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) on.push(...box(-0.62 + c * 0.32, 0.18, -0.16 + r * 0.34, 0.12, 0.06, 0.12, { top: { tone: 0.06, line: "ink" }, rest: { tone: 0.5, line: "soft" } }, ["bottom"]));
-  on.push(...prism(circlePts(0.72, 0.18, 0.13, 20), 0.12, 0.3, { front: { tone: 0.85, line: "ink" }, back: { tone: 0.85, line: "ink" }, walls: { tone: 0.6, line: null } }).map((f) => turn(f)));
-  on.push(...box(0.72, 0.135, 0.2, 0.15, 0.015, 0.12, { top: { tone: 0.9, line: "ink" }, rest: { tone: 0.5, line: "soft" } }, ["bottom"]));
-  return box(0, 0, 0, 0.95, 0.12, 0.6, { top: { tone: 0.05, line: "bold", kids: on }, rest: { tone: 0.4, line: "bold" } });
+  // the pad as built: a near-square case, eight switches and the encoder in a three by three,
+  // the access icon over the oled on the left, a window over the xiao along the front, four bolts
+  const T = 0.1, on = [];
+  const at = (x, z) => [x, -z];
+  const sw = (x, z, cap = false) => on.push(...box(x, T + (cap ? 0.05 : 0.03), z, cap ? 0.1 : 0.085, cap ? 0.05 : 0.03, cap ? 0.1 : 0.085, { top: { tone: cap ? 0.02 : 0.08, line: "ink" }, rest: { tone: 0.45, line: "soft" } }, ["bottom"]));
+  const cols = [-0.12, 0.16, 0.44], rows = [-0.42, -0.14, 0.14];
+  rows.forEach((z, r) => cols.forEach((x, c) => {
+    if (r === 1 && c === 1) return;
+    sw(x, z, r === 1 && c === 0);
+  }));
+  // the encoder: a shaft and its knob in the middle of the grid
+  on.push(...prism(circlePts(...at(cols[1], rows[1]), 0.075, 20), T, T + 0.16, { front: { tone: 0.1, line: "ink" }, back: { tone: 0.1, line: "ink" }, walls: { tone: 0.55, line: "soft" } }).map((f) => turn(f)));
+  on.push(onTop(circlePts(...at(-0.42, -0.42), 0.07, 18), T + 0.002, { tone: 0.1, line: "ink" }));
+  on.push(onTop(rectPts(...at(-0.42, -0.1), 0.07, 0.16), T + 0.002, { tone: 0.9, line: "ink" }));
+  // the window along the front, the xiao seen through it
+  on.push(onTop(rectPts(...at(0.02, 0.42), 0.56, 0.1), T + 0.002, { tone: 0.12, line: "ink" }));
+  on.push(onTop(rectPts(...at(-0.4, 0.42), 0.1, 0.07), T + 0.003, { tone: 0.75, line: "soft" }));
+  for (let k = 0; k < 9; k++) on.push(onTop(rectPts(...at(0.0 + k * 0.05, 0.42), 0.012, 0.03), T + 0.003, { tone: 0.6, line: null }));
+  for (const [x, z] of [[-0.54, -0.52], [0.54, -0.52], [-0.54, 0.52], [0.54, 0.52]]) on.push(onTop(circlePts(...at(x, z), 0.03, 12), T + 0.002, { tone: 0.5, line: "soft" }));
+  return box(0, 0, 0, 0.62, T, 0.6, { top: { tone: 0.03, line: "bold", kids: on }, rest: { tone: 0.4, line: "bold" } });
 }
 
 // ---------- the sheets ----------
@@ -507,9 +545,9 @@ const SPEC = {
     centres: [[0, -0.55, 0.11, 0.2]],
   },
   part_remotion: { model: partRemotion, parts: [], view: { yaw: -0.4, pitch: 0.3, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
-  part_look: { model: partLook, parts: [], view: { yaw: -0.4, pitch: 0.3, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
-  part_honk: { model: partHonk, parts: [], view: { yaw: -0.4, pitch: 0.3, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
-  part_card: { model: partCard, parts: [], view: { yaw: -0.4, pitch: 0.55, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
+  part_look: { model: partLook, parts: [], view: { yaw: -0.35, pitch: 0.2, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
+  part_honk: { model: partHonk, parts: [], view: { yaw: -0.35, pitch: 0.25, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
+  part_card: { model: partCard, parts: [], view: { yaw: -0.3, pitch: 0.45, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
   part_pad: { model: partPad, parts: [], view: { yaw: -0.45, pitch: 0.5, tilt: 0, roll: 0 }, reveal: { kind: "open", axis: [[0, 0, 0], [0, 0.1, 0]] }, sheet: { size: "", dim: [[0, 0, 0], [0.01, 0, 0], [0, 0, 0]] }, centres: [] },
   microbot_v1: {
     model: microbotV1,
