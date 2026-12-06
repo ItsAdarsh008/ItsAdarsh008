@@ -65,13 +65,16 @@ def fetch_pushes():
     local = dt.timezone(dt.timedelta(hours=-5))
     now = dt.datetime.now(local)
     since = (now - dt.timedelta(days=30)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    q = {"query": """query($u:String!,$from:DateTime!){user(login:$u){contributionsCollection(from:$from){
+    q = {"query": """query($u:String!,$from:DateTime!,$since:GitTimestamp!){user(login:$u){contributionsCollection(from:$from){
         commitContributionsByRepository(maxRepositories:12){contributions{totalCount}
-          repository{name isPrivate defaultBranchRef{target{... on Commit{history(first:8,since:$from){
+          repository{name isPrivate defaultBranchRef{target{... on Commit{history(first:8,since:$since){
             nodes{oid messageHeadline committedDate author{user{login}}}}}}}}}
         contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}""",
-         "variables": {"u": USER, "from": since}}
-    cc = json.loads(http("https://api.github.com/graphql", json.dumps(q).encode()))["data"]["user"]["contributionsCollection"]
+         "variables": {"u": USER, "from": since, "since": since}}
+    res = json.loads(http("https://api.github.com/graphql", json.dumps(q).encode()))
+    if not res.get("data"):
+        raise RuntimeError(f"graphql: {res.get('errors')}")
+    cc = res["data"]["user"]["contributionsCollection"]
     by_repo, rows = {}, []
     for r in cc["commitContributionsByRepository"]:
         repo = r["repository"]
