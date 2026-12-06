@@ -401,26 +401,6 @@ def scene(n_posts, painting=None):
         s.drum(x, z, 2.06, 2.2, 0.16, 0.05, w="ink", cap=True)
 
     # ---------- the one dimension, and the named parts ----------
-    # the run of books on the shelf is dimensioned as what it is: the essays
-    zf = 0.26
-    y_dim = sy - 0.13
-    e0, e1 = P(books_x[0], sy - 0.03, zf), P(books_x[1], sy - 0.03, zf)
-    a, b = P(books_x[0], y_dim, zf), P(books_x[1], y_dim, zf)
-    s.line(e0, (a[0], a[1] + 4), "faint")
-    s.line(e1, (b[0], b[1] + 4), "faint")
-    s.line(a, b, "faint")
-    ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-    c, si = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-    for p_, sgn in ((a, 1), (b, -1)):
-        l1 = (p_[0] + sgn * 6 * c - 2 * si, p_[1] + sgn * 6 * si + 2 * c)
-        l2 = (p_[0] + sgn * 6 * c + 2 * si, p_[1] + sgn * 6 * si - 2 * c)
-        s.out.append(f'<path d="{fmt([p_, l1, l2])}" fill="{INK}"/>')
-    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    word = f"{n_posts} essay" + ("s" if n_posts != 1 else "")
-    tw = len(word) * 6.2 + 8
-    s.out.append(f'<g transform="rotate({ang:.1f} {mid[0]:.1f} {mid[1]:.1f})"><rect x="{mid[0] - tw / 2:.1f}" y="{mid[1] + 2:.1f}" width="{tw:.1f}" height="12" fill="{FACE}"/>'
-                 f'<text x="{mid[0]:.1f}" y="{mid[1] + 11.5:.1f}" text-anchor="middle" class="dm">{word}</text></g>')
-
     # the named parts, their labels kept clear of the drawing
     m = P(1.5, CT + 0.3, mz1)
     s.callout(m, (OX - 40, m[1] + 20), "espresso, 2 group", "end")
