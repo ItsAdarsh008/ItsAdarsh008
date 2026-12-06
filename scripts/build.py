@@ -185,6 +185,9 @@ CARDS = [
 ]
 # the peek: rest, the cut gliding open, held, gliding shut (blueprint.tsx PEEK)
 REST, GLIDE, HOLD = 4.6, 1.2, 2.1
+# the wave, as the site runs it: one card peeks at a time, the next a gap later,
+# and when every card has had its turn the wave rests before it goes round again
+GAP, WAVE_REST = 1.7, 5.0
 
 
 def reelhouse_mark(x, y, h):
@@ -213,26 +216,28 @@ def wordmark(x, y, h):
     return br + f'<path transform="translate({tx:.2f} {y}) scale({k:.4f})" d="{wm["d"]}" fill="{DECK_INK}"/>'
 
 
-def peek_frames(doc, begin):
-    """The rest drawing and the peek's frames, swapped by SMIL on the site's timing."""
+def peek_frames(doc, begin, cycle):
+    """The rest drawing and the peek's frames, swapped by SMIL: the peek plays at
+    begin and then every cycle seconds, the drawing at rest the rest of the time."""
     steps = len(doc["peek"])
-    seq = [("rest", REST)] + [(i, GLIDE / steps) for i in range(steps - 1)] + [(steps - 1, HOLD)] + [(i, GLIDE / steps) for i in range(steps - 2, -1, -1)] + [("rest", 0.01)]
-    total = sum(d for _, d in seq)
+    seq = [(i, GLIDE / steps) for i in range(steps - 1)] + [(steps - 1, HOLD)] + [(i, GLIDE / steps) for i in range(steps - 2, -1, -1)]
+    seq += [("rest", cycle - sum(d for _, d in seq))]
     bounds, t = [], 0
     for _, d in seq:
-        bounds.append(t / total)
+        bounds.append(t / cycle)
         t += d
     out = []
     for key in ["rest"] + list(range(steps)):
         vis = ["visible" if k == key else "hidden" for k, _ in seq]
         frame = doc["rest"] if key == "rest" else doc["peek"][key]
         anim = (f'<animate attributeName="visibility" values="{";".join(vis)}" keyTimes="{";".join(f"{b:.4f}" for b in bounds)}" '
-                f'dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" fill="freeze"/>')
+                f'dur="{cycle:.2f}s" begin="{begin:.2f}s" calcMode="discrete" repeatCount="indefinite"/>')
         out.append(f'<g visibility="{"visible" if key == "rest" else "hidden"}">{anim}{frame}</g>')
     return "".join(out)
 
 
 def deck():
+    wave = [c[0] for c in CARDS if c[0] != "microbots"]
     for i, (key, label, name, figure) in enumerate(CARDS):
         if key == "microbots":
             microbots_card(i)
@@ -247,7 +252,7 @@ def deck():
         g = [f'<g class="deal" style="animation-delay:{delay:.2f}s;--d:{0.3 + delay:.2f}s">', card_frame(w, h, x0, y0, 12)]
         g.append(f'<text x="{x0 + pad}" y="{y0 + 25}" font-size="9.5" letter-spacing="1.35" fill="{DECK_INK}" fill-opacity="0.6">{esc(label.upper())}</text>')
         g.append(f'<svg x="{ax:.1f}" y="{ay:.1f}" width="{art}" height="{art}" viewBox="0 0 200 200" style="color:{DECK_INK}" overflow="hidden">'
-                 + doc["statics"] + peek_frames(doc, begin=-2.6 + i * 0.9) + "</svg>")
+                 + doc["statics"] + peek_frames(doc, begin=2.4 + (wave.index(key)) * GAP, cycle=GAP * len(wave) + WAVE_REST) + "</svg>")
         base = y0 + h - 18
         if key == "reelhouse":
             g.append(reelhouse_mark(x0 + pad, base + 1, 15))
@@ -303,7 +308,7 @@ def sequence(states, begin):
 
     def anim(pred, first):
         vals = ";".join("visible" if pred(s) else "hidden" for s in segs)
-        return (f'<animate attributeName="visibility" values="{vals}" keyTimes="{kt}" dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" fill="freeze"/>', first)
+        return (f'<animate attributeName="visibility" values="{vals}" keyTimes="{kt}" dur="{total:.2f}s" begin="{begin:.2f}s" calcMode="discrete" repeatCount="indefinite"/>', first)
 
     out = []
     for si, st in enumerate(states):
@@ -334,8 +339,7 @@ def microbots_card(i=0):
     g.append(f'<svg x="{ax:.1f}" y="{ay:.1f}" width="{art}" height="{art}" viewBox="0 0 200 200" style="color:{DECK_INK}" overflow="hidden">'
              + v1["statics"].replace('id="hmic"', 'id="hmic"') + floor["statics"] + frames + "</svg>")
     base = y0 + h - 18
-    g.append(microbots_glyph(x0 + pad, base - 14, 16))
-    g.append(microbots_mark(x0 + pad + 24, base + 2, 20))
+    g.append(microbots_mark(x0 + pad, base + 2, 20))
     for (a, vis), text in zip(labels, ["v1 · 81 mm", "floor bot · $57"]):
         g.append(f'<text x="{x0 + w - pad}" y="{base}" text-anchor="end" font-size="11" fill="{DECK_INK}" fill-opacity="0.55" visibility="{vis}">{a}{esc(text)}</text>')
     g.append("</g>")
