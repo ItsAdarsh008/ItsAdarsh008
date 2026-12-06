@@ -60,31 +60,35 @@ def paper(W, H, r=14):
 
 # ---------------------------------------------------------------- revisions
 def fetch_pushes():
-    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
-    commits, repos, rows = 0, set(), []
-    by_repo, by_day = {}, {}
+    """The last thirty days from GraphQL: commits by repo, the day by day, and the
+    newest commits across them. (Public push events no longer carry their commits.)"""
     local = dt.timezone(dt.timedelta(hours=-5))
-    for page in (1, 2, 3):
-        evs = json.loads(http(f"https://api.github.com/users/{USER}/events/public?per_page=100&page={page}"))
-        if not evs:
-            break
-        for e in evs:
-            t = dt.datetime.fromisoformat(e["created_at"].replace("Z", "+00:00"))
-            if t < since or e["type"] != "PushEvent":
+    now = dt.datetime.now(local)
+    since = (now - dt.timedelta(days=30)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    q = {"query": """query($u:String!,$from:DateTime!){user(login:$u){contributionsCollection(from:$from){
+        commitContributionsByRepository(maxRepositories:12){contributions{totalCount}
+          repository{name isPrivate defaultBranchRef{target{... on Commit{history(first:8,since:$from){
+            nodes{oid messageHeadline committedDate author{user{login}}}}}}}}}
+        contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}""",
+         "variables": {"u": USER, "from": since}}
+    cc = json.loads(http("https://api.github.com/graphql", json.dumps(q).encode()))["data"]["user"]["contributionsCollection"]
+    by_repo, rows = {}, []
+    for r in cc["commitContributionsByRepository"]:
+        repo = r["repository"]
+        if repo["isPrivate"] or repo["name"] == USER:   # the profile's own redraws aren't news
+            continue
+        by_repo[repo["name"]] = r["contributions"]["totalCount"]
+        hist = ((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history") or {"nodes": []}
+        for c in hist["nodes"]:
+            who = ((c.get("author") or {}).get("user") or {}).get("login")
+            if who and who.lower() != USER.lower():
                 continue
-            repo = e["repo"]["name"].split("/")[-1]
-            if repo == USER:  # the profile's own redraws aren't news
-                continue
-            n = e["payload"].get("size") or len(e["payload"].get("commits", []))
-            commits += n
-            repos.add(repo)
-            by_repo[repo] = by_repo.get(repo, 0) + n
-            day = t.astimezone(local).date().isoformat()
-            by_day[day] = by_day.get(day, 0) + n
-            for c in reversed(e["payload"].get("commits", [])):
-                rows.append({"sha": c["sha"][:7], "repo": repo, "msg": c["message"].splitlines()[0], "t": t.isoformat()})
-    return {"commits": commits, "repos": sorted(repos), "rows": rows[:4], "by_repo": by_repo, "by_day": by_day,
-            "asof": dt.datetime.now(local).isoformat()}
+            rows.append({"sha": c["oid"][:7], "repo": repo["name"], "msg": c["messageHeadline"],
+                         "t": dt.datetime.fromisoformat(c["committedDate"].replace("Z", "+00:00")).astimezone(local).isoformat()})
+    rows.sort(key=lambda r: r["t"], reverse=True)
+    by_day = {dd["date"]: dd["contributionCount"] for w in cc["contributionCalendar"]["weeks"] for dd in w["contributionDays"] if dd["contributionCount"]}
+    return {"commits": sum(by_repo.values()), "repos": sorted(by_repo), "rows": rows[:4], "by_repo": by_repo,
+            "by_day": by_day, "asof": now.isoformat()}
 
 
 def revisions_svg(d):
@@ -101,7 +105,7 @@ def revisions_svg(d):
     y0 = 12
     out = [paper(W, H), f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{H - 24}" fill="none" stroke="{ink}" stroke-width="1.4"/>',
            f'<text x="{x0 + 18}" y="{y0 + 34}" font-size="11" font-weight="600" letter-spacing="2" fill="{ink}" style="{MONO}">REVISIONS</text>']
-    total = f'{d["commits"]:,} commits  ·  {len(d["repos"])} repos  ·  30 days'
+    total = f'{d["commits"]:,} commits  ·  {len(d["repos"])} public repos  ·  30 days'
     out.append(f'<text x="{x1 - 18}" y="{y0 + 34}" text-anchor="end" font-size="13" fill="#3a3a3a">{total}</text>')
     # the last thirty days, a day to a bar
     if by_day:
