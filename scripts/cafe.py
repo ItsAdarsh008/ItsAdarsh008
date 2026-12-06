@@ -145,7 +145,8 @@ def defs():
     return "<defs>" + pat("hc", 45, 3.2, 0.45) + pat("hd", -45, 2.4, 0.45) + pat("hl", 45, 5, 0.35) + "</defs>"
 
 
-def scene(n_posts):
+def scene(n_posts, painting=None):
+    """painting: (png as base64, width over height) of the latest essay's art, hung on the wall."""
     s = Sheet()
     D = 1.75                      # the room's depth, wall face to the front edge of the floor
     L = 5.6                       # its length
@@ -199,9 +200,25 @@ def scene(n_posts):
         z = 0.52
         s.line(P(x, 2.24, z), P(x, 2.56, z), "soft")
 
+    # ---------- the latest essay's art, framed on the wall ----------
+    if painting:
+        png, aspect = painting
+        ph = 0.56
+        pw = ph * aspect
+        px0, py0 = 3.32 - pw / 2, 1.06
+        m = 0.05
+        s.box(px0 - m, px0 + pw + m, py0 - m, py0 + ph + m, 0, 0.035, "ink")
+        z = 0.036
+        s.path(fmt([P(px0 - m * 0.45, py0 - m * 0.45, z), P(px0 + pw + m * 0.45, py0 - m * 0.45, z), P(px0 + pw + m * 0.45, py0 + ph + m * 0.45, z), P(px0 - m * 0.45, py0 + ph + m * 0.45, z)]), "faint")
+        tl = P(px0, py0 + ph, z)
+        a_, b_ = EX[0] * pw, EX[1] * pw
+        s.out.append(f'<image href="data:image/png;base64,{png}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" '
+                     f'transform="matrix({a_:.3f} {b_:.3f} 0 {ph * S:.3f} {tl[0]:.2f} {tl[1]:.2f})"/>')
+        s.path(fmt([P(px0, py0, z), P(px0 + pw, py0, z), P(px0 + pw, py0 + ph, z), P(px0, py0 + ph, z)]), "soft")
+
     # ---------- the shelf: jars of beans, a run of books, cups ----------
     sy = 1.86
-    for bx in (0.75, 3.35):
+    for bx in (0.75, 2.75):
         s.face([P(bx, sy, 0.02), P(bx, sy, 0.24), P(bx, sy - 0.2, 0.02)], "soft")
     s.box(0.6, 3.5, sy, sy + 0.04, 0, 0.26)
     for k, x in enumerate((0.74, 0.93)):
@@ -309,11 +326,11 @@ def scene(n_posts):
     s.path(fmt([P(sx_ - 0.14 * math.cos(math.pi * i / 30), CT + 0.2 + 0.22 * math.sin(math.pi * i / 30), sz_) for i in range(4, 12)], False), "faint", op=0.7)
     s.drum(sx_, sz_, CT + 0.475, CT + 0.51, 0.025)
     # a cup on its saucer
-    s.drum(3.2, 0.62, CT, CT + 0.012, 0.11)
-    s.drum(3.2, 0.62, CT + 0.012, CT + 0.11, 0.055, 0.065)
-    h0, h1 = P(3.27, CT + 0.095, 0.62), P(3.27, CT + 0.04, 0.62)
+    s.drum(2.86, 0.62, CT, CT + 0.012, 0.11)
+    s.drum(2.86, 0.62, CT + 0.012, CT + 0.11, 0.055, 0.065)
+    h0, h1 = P(2.93, CT + 0.095, 0.62), P(2.93, CT + 0.04, 0.62)
     s.path(f"M{h0[0]:.1f} {h0[1]:.1f}c8 0 8 {h1[1] - h0[1]:.1f} 0 {h1[1] - h0[1]:.1f}", "ink")
-    steam = [P(3.2, CT + 0.14, 0.62)]
+    steam = [P(2.86, CT + 0.14, 0.62)]
 
     # ---------- the counter's body, slatted, its top's front edge ----------
     def slats(sh):
