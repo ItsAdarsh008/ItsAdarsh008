@@ -270,43 +270,28 @@ def writing_svg(posts):
     out.append(f'<text x="{u1}" y="{base(r)}" text-anchor="end" font-size="10" fill="{DECK_INK}" fill-opacity="0.7" style="{MONO}">adarshthoduvakkal.com &#8599;</text>')
     r += 1
     out.append(f'<text x="{u0}" y="{base(r)}" font-size="12" fill="#555">some stuff I&#8217;ve picked up over the years that I hold on to</text>')
-    # a fountain pen lying across the notebook's corner
-    cx, cy, ang, L = 482, 388, math.radians(-30), 160
+    # a fountain pen, uncapped, lying across the notebook's corner
+    cx, cy, ang, L = 482, 392, math.radians(-26), 164
     ca, sa = math.cos(ang), math.sin(ang)
-    def at(t, w):
-        return (cx + (t - L / 2) * ca - w * sa, cy + (t - L / 2) * sa + w * ca)
-    def part(t0, t1, w0, w1, sw=1.0, hatch=None):
-        w0, w1 = w0 * 1.2, w1 * 1.2
-        pts = [at(t0, -w0), at(t1, -w1), at(t1, w1), at(t0, w0)]
-        out.append(f'<path d="{poly(pts)}" fill="{face}" {ink} stroke-width="{sw}"/>')
-        if hatch:
-            low = [at(t0, w0 * 0.35), at(t1, w1 * 0.35), at(t1, w1), at(t0, w0)]
-            out.append(f'<path d="{poly(low)}" fill="url(#{hatch})"/>')
-    e0, e1 = at(-8, 0), at(L + 8, 0)
-    out.append(f'<path d="M{e0[0]:.1f} {e0[1]:.1f}L{e1[0]:.1f} {e1[1]:.1f}" stroke="{DECK_INK}" stroke-width="0.42" stroke-opacity="0.8" stroke-dasharray="7 2 1.2 2"/>')
-    part(66, 132, 7.0, 6.2, hatch="hc")                                   # barrel
-    part(132, 148, 5.0, 4.3)                                              # section
-    for t in (136, 140, 144):
-        a_, b_ = at(t, -4.6), at(t, 4.6)
-        out.append(f'<path d="M{a_[0]:.1f} {a_[1]:.1f}L{b_[0]:.1f} {b_[1]:.1f}" stroke="{DECK_INK}" stroke-width="0.4"/>')
-    nib = [at(148, -4.3), at(L, -0.3), at(L, 0.3), at(148, 4.3)]          # the nib, its slit and breather hole
-    out.append(f'<path d="{poly(nib)}" fill="{face}" {ink} stroke-width="1"/>')
-    s0, s1 = at(157, 0), at(L - 0.5, 0)
-    out.append(f'<path d="M{s0[0]:.1f} {s0[1]:.1f}L{s1[0]:.1f} {s1[1]:.1f}" stroke="{DECK_INK}" stroke-width="0.5"/>')
-    h_ = at(155, 0)
-    out.append(f'<circle cx="{h_[0]:.1f}" cy="{h_[1]:.1f}" r="1.3" fill="{face}" stroke="{DECK_INK}" stroke-width="0.5"/>')
-    # the cap, posted on the end: its rounded end, its band, its clip
-    capd = [at(8, -7.6), at(64, -7.6), at(64, 7.6), at(8, 7.6)]
-    end_ = at(8, 0)
-    r_ = 7.6
-    out.append(f'<path d="M{capd[0][0]:.1f} {capd[0][1]:.1f}L{capd[1][0]:.1f} {capd[1][1]:.1f}L{capd[2][0]:.1f} {capd[2][1]:.1f}L{capd[3][0]:.1f} {capd[3][1]:.1f}A{r_} {r_} 0 0 1 {capd[0][0]:.1f} {capd[0][1]:.1f}Z" fill="{face}" {ink} stroke-width="1.1"/>')
-    low = [at(8, 2.6), at(64, 2.6), at(64, 7.6), at(8, 7.6)]
-    out.append(f'<path d="{poly(low)}" fill="url(#hc)"/>')
-    part(56, 64, 8.2, 8.2, sw=0.9)
-    clipd = [at(12, -7.6), at(52, -7.6), at(52, -10), at(14, -10)]
-    out.append(f'<path d="{poly(clipd)}" fill="{face}" {ink} stroke-width="0.9"/>')
-    cb = at(50, -10.6)
-    out.append(f'<circle cx="{cb[0]:.1f}" cy="{cb[1]:.1f}" r="2" fill="{face}" stroke="{DECK_INK}" stroke-width="0.8"/>')
+    P2 = lambda t, w: (cx + (t - L / 2) * ca - w * sa, cy + (t - L / 2) * sa + w * ca)
+    f2 = lambda t, w: "{:.1f} {:.1f}".format(*P2(t, w))
+    def shape(d_, sw=1.0, fill=None):
+        out.append(f'<path d="{d_}" fill="{fill or face}" {ink} stroke-width="{sw}" stroke-linecap="round"/>')
+    # the grip section, narrowing to the nib, a ring where it meets
+    shape(f"M{f2(104, -5.6)}C{f2(112, -5.4)} {f2(118, -4.6)} {f2(126, -4.6)}L{f2(126, 4.6)}C{f2(118, 4.6)} {f2(112, 5.4)} {f2(104, 5.6)}Z", 1.0)
+    grip = f"M{f2(104, -5.6)}C{f2(112, -5.4)} {f2(118, -4.6)} {f2(126, -4.6)}L{f2(126, 4.6)}C{f2(118, 4.6)} {f2(112, 5.4)} {f2(104, 5.6)}Z"
+    out.append(f'<path d="{grip}" fill="url(#hd)"/>')
+    # the nib: shoulders, a long taper to the tip
+    shape(f"M{f2(124, -4.2)}C{f2(130, -6.6)} {f2(140, -6.4)} {f2(148, -4.0)}L{f2(L, -0.3)}L{f2(L, 0.3)}L{f2(148, 4.0)}C{f2(140, 6.4)} {f2(130, 6.6)} {f2(124, 4.2)}Z", 1.0)
+    shape(f"M{f2(129, -4.4)}C{f2(134, -5.2)} {f2(139, -4.8)} {f2(142, -3.4)}M{f2(129, 4.4)}C{f2(134, 5.2)} {f2(139, 4.8)} {f2(142, 3.4)}", 0.45, "none")
+    h_ = P2(144, 0)
+    out.append(f'<circle cx="{h_[0]:.1f}" cy="{h_[1]:.1f}" r="1.4" fill="{face}" stroke="{DECK_INK}" stroke-width="0.6"/>')
+    shape(f"M{f2(145.5, 0)}L{f2(L - 0.6, 0)}", 0.55, "none")
+    # the barrel, its domed end and trim ring, a highlight along it
+    shape(f"M{f2(10, -6.4)}L{f2(104, -6.0)}L{f2(104, 6.0)}L{f2(10, 6.4)}C{f2(-2, 6.4)} {f2(-2, -6.4)} {f2(10, -6.4)}Z", 1.15)
+    shape(f"M{f2(96, -6.3)}L{f2(103, -6.2)}L{f2(103, 6.2)}L{f2(96, 6.3)}Z", 0.8)
+    shape(f"M{f2(16, -3.4)}L{f2(90, -3.2)}", 0.5, "none")
+    shape(f"M{f2(10, -6.4)}L{f2(10, 6.4)}", 0.45, "none")
     out.append(f'<text x="{SX}" y="{H - 16}" text-anchor="start" font-size="10" letter-spacing="0.6" fill="{FAINT}" style="{MONO}">fig. 2 · the cafe</text>')
     css = mono_css() + ".cl{font-family:M,ui-monospace,monospace;font-size:9.5px;font-weight:600;letter-spacing:.4px;fill:#0a0a0b}.dm{font-family:M,ui-monospace,monospace;font-size:10px;fill:#0a0a0b;fill-opacity:.75}"
     return svg_doc(W, H, "".join(out), css=css, title="writing: " + "; ".join(p["title"] for p in posts))
