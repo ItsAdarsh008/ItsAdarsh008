@@ -126,7 +126,7 @@ def hero():
     mono = "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
     body = (
         paper(W, H)
-        + f'<text x="34" y="44" font-size="11.5" fill="{FAINT}" letter-spacing="0.6" style="{mono}">waterloo, on · 43.47° n  80.54° w</text>'
+        + f'<text x="34" y="44" font-size="11.5" fill="{FAINT}" letter-spacing="0.6" style="{mono}">waterloo, on</text>'
         + f'<clipPath id="hc"><rect width="{W}" height="{H}" rx="18"/></clipPath>'
         + f'<g fill="{DECK_INK}" clip-path="url(#hc)">' + "".join(g) + "</g>"
         + f'<text x="{W / 2}" y="{oy + ch * pitch_px + 58:.0f}" text-anchor="middle" font-size="17" fill="#3a3a3a">'
